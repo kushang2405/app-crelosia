@@ -1,5 +1,3 @@
-import { DEFAULT_REPORT_BANNER } from './report-default-banner';
-
 export const VET_CERTIFICATE_TYPES = ['Microchip', 'Spaying', 'Castration', 'Health'] as const;
 export const HUMAN_CERTIFICATE_TYPES = [
   'Medical Fitness',
@@ -59,13 +57,13 @@ export type CertificateContent = {
 };
 
 export const DEFAULT_LETTERHEAD: LetterheadSettings = {
-  logoDataUrl: DEFAULT_REPORT_BANNER,
-  clinicName: 'New Life Pet Hospital',
-  address: 'Opp. Amisha hotel, Between Delhigate & Lal Darwaja, Una Pani Road, Near Railway Station, Surat, Gujarat',
-  email: 'newlifepethospital@gmail.com',
-  phone: '9586852475',
-  doctorName: 'Dr. Arshi K. Vala',
-  doctorPosition: 'M.V.Sc (Vet.) (Surgery and Radiology)',
+  logoDataUrl: '',
+  clinicName: 'Crelosia Clinic',
+  address: '',
+  email: '',
+  phone: '',
+  doctorName: 'Attending Doctor',
+  doctorPosition: '',
 };
 
 export function buildCertificateContent(details: CertificateDetails, doctorName: string): CertificateContent {

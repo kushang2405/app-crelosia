@@ -61,6 +61,8 @@ export type HospitalProfile = {
     reports: boolean;
     patientSignup?: boolean;
   };
+  adminName?: string;
+  doctorQualification?: string;
   bookingConfig?: {
     enabled: boolean;
     slotTimes: string[];

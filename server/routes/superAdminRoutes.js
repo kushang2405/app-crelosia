@@ -253,6 +253,7 @@ router.post(
       whatsappConfig,
       bookingConfig,
       adminName,
+      doctorQualification,
       adminEmail,
       password,
     } = req.body || {};
@@ -314,6 +315,7 @@ router.post(
       whatsappConfig: sanitizedWa,
       bookingConfig: resolvedBooking,
       adminName: String(adminName || name).trim(),
+      doctorQualification: String(doctorQualification || '').trim(),
       adminEmail: normalizedEmail,
     });
 
@@ -373,6 +375,8 @@ router.post(
           registrationNo: '',
           logoDataUrl: hospital.logoDataUrl || '',
           primaryColor: hospital.primaryColor,
+          doctorName: hospital.adminName || '',
+          doctorPosition: hospital.doctorQualification || '',
         },
       },
       {
@@ -413,6 +417,7 @@ router.put(
       whatsappConfig,
       bookingConfig,
       adminName,
+      doctorQualification,
       adminEmail,
       password,
     } = req.body || {};
@@ -484,6 +489,9 @@ router.put(
     if (adminName !== undefined && String(adminName).trim()) {
       hospital.adminName = String(adminName).trim();
     }
+    if (doctorQualification !== undefined) {
+      hospital.doctorQualification = String(doctorQualification || '').trim();
+    }
 
     // Update linked admin staff account if requested
     let adminStaff = null;
@@ -543,6 +551,30 @@ router.put(
       existingSettings.markModified('data');
       await existingSettings.save();
     }
+
+    const existingLetterhead = await Config.findOne({ hospitalId, key: 'certificate-letterhead' });
+    const nextLetterhead = {
+      ...(existingLetterhead?.data || {}),
+      clinicName: hospital.name,
+      address: hospital.address,
+      phone: hospital.phone,
+      email: hospital.email,
+      logoDataUrl:
+        logoDataUrl !== undefined
+          ? hospital.logoDataUrl
+          : hospital.logoDataUrl || existingLetterhead?.data?.logoDataUrl || '',
+      primaryColor: hospital.primaryColor,
+      doctorName: hospital.adminName || existingLetterhead?.data?.doctorName || '',
+      doctorPosition:
+        doctorQualification !== undefined
+          ? hospital.doctorQualification
+          : existingLetterhead?.data?.doctorPosition || hospital.doctorQualification || '',
+    };
+    await Config.findOneAndUpdate(
+      { hospitalId, key: 'certificate-letterhead' },
+      { $set: { hospitalId, data: nextLetterhead } },
+      { upsert: true },
+    );
 
     res.json(serializeHospitalAdminView(hospital));
   }),

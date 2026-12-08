@@ -81,6 +81,7 @@ const HospitalSchema = new mongoose.Schema(
     },
 
     adminName: { type: String, default: '' },
+    doctorQualification: { type: String, default: '' },
     adminEmail: { type: String, default: '' },
     adminStaffId: { type: String, default: '' },
 

@@ -7,7 +7,6 @@ import { alertModal } from './confirm-dialog';
 import { authFetch } from '../lib/auth';
 import { fetchLetterhead } from '../lib/certificate-letterhead';
 import { useHospital } from '../lib/hospital';
-import { DEFAULT_REPORT_BANNER } from '../lib/report-default-banner';
 import { compressReportImage } from '../lib/report-images';
 import {
   applyBioDefaults,
@@ -36,7 +35,7 @@ type Props = { owners: Owner[]; pets: Pet[]; report?: SavedReport | null; onSave
 
 const emptyDetails: PatientDetails = {
   sampleNo: '', date: new Date().toISOString().slice(0, 10), ageGender: '', registeredOn: '',
-  sampleType: '', referredBy: '', doctorName: 'Dr. Arshi K. Vala', doctorPosition: 'M.V.Sc (SURGERY & RADIOLOGY)', uhid: '',
+  sampleType: '', referredBy: '', doctorName: 'Attending Doctor', doctorPosition: '', uhid: '',
 };
 
 const defaultSection = (type: ReportType, otherSub?: string) => {
@@ -102,7 +101,11 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
   const [ownerId, setOwnerId] = useState(report?.ownerId ?? '');
   const [petId, setPetId] = useState(report?.petId ?? '');
   const [details, setDetails] = useState<PatientDetails>(() =>
-    report?.patientDetails ?? (isHuman ? { ...emptyDetails, doctorName: 'Attending Physician', doctorPosition: 'M.B.B.S. / M.D.' } : emptyDetails),
+    report?.patientDetails ?? {
+      ...emptyDetails,
+      doctorName: hospital?.adminName || (isHuman ? 'Attending Physician' : 'Attending Doctor'),
+      doctorPosition: hospital?.doctorQualification || (isHuman ? 'M.B.B.S. / M.D.' : ''),
+    },
   );
   const [rows, setRows] = useState<ReportAnalyte[]>(() => {
     if (report?.analytes?.length) return report.analytes;
@@ -147,17 +150,17 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
     if (report?.logoData) return;
     fetchLetterhead()
       .then((letterhead) => {
-        setLogoDataUrl(letterhead.logoDataUrl || (hospital?.isDefault ? DEFAULT_REPORT_BANNER : ''));
+        setLogoDataUrl(letterhead.logoDataUrl || hospital?.logoDataUrl || '');
         if (!report) {
           setDetails((cur) => ({
             ...cur,
-            doctorName: letterhead.doctorName || cur.doctorName,
-            doctorPosition: letterhead.doctorPosition || cur.doctorPosition,
+            doctorName: letterhead.doctorName || hospital?.adminName || cur.doctorName,
+            doctorPosition: letterhead.doctorPosition || hospital?.doctorQualification || cur.doctorPosition,
           }));
         }
       })
-      .catch(() => setLogoDataUrl(hospital?.isDefault ? DEFAULT_REPORT_BANNER : ''));
-  }, [report, report?.logoData, hospital?.isDefault]);
+      .catch(() => setLogoDataUrl(hospital?.logoDataUrl || ''));
+  }, [report, report?.logoData, hospital?.logoDataUrl, hospital?.adminName, hospital?.doctorQualification]);
 
   useEffect(() => {
     if (!selectedPet?.birthDate) return;
@@ -358,6 +361,7 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
         interpretation: reportType === 'OTHER' ? interpretation : undefined,
         title,
         isHuman,
+        clinicName: hospital?.name,
         owner: effectiveOwner,
         pet: selectedPet,
         patientDetails: {

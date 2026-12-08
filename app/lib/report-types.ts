@@ -209,6 +209,7 @@ export type ReportDraft = {
   interpretation?: string;
   title: string;
   isHuman?: boolean;
+  clinicName?: string;
   owner: Owner;
   pet: Pet;
   patientDetails: PatientDetails;

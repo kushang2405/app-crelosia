@@ -101,6 +101,7 @@ type HospitalAdminRecord = {
   whatsappConfig: WhatsappConfigDraft;
   whatsappConfigured?: boolean;
   adminName: string;
+  doctorQualification?: string;
   adminEmail: string;
   createdAt?: string;
 };
@@ -187,6 +188,7 @@ type HospitalForm = {
   allowedPages: AllowedPagesMap;
   whatsappConfig: WhatsappConfigDraft;
   adminName: string;
+  doctorQualification: string;
   adminEmail: string;
   password: string;
 };
@@ -212,6 +214,7 @@ function makeEmptyForm(): HospitalForm {
     allowedPages: { ...DEFAULT_ALLOWED_PAGES },
     whatsappConfig: { ...DEFAULT_WA_CONFIG },
     adminName: '',
+    doctorQualification: '',
     adminEmail: '',
     password: '',
   };
@@ -358,6 +361,7 @@ export default function SuperAdminPage() {
       allowedPages: { ...DEFAULT_ALLOWED_PAGES, ...(h.allowedPages || {}) },
       whatsappConfig: { ...DEFAULT_WA_CONFIG, ...(h.whatsappConfig || {}) },
       adminName: h.adminName || '',
+      doctorQualification: h.doctorQualification || '',
       adminEmail: h.adminEmail || '',
       password: '',
     });
@@ -471,6 +475,7 @@ export default function SuperAdminPage() {
         },
         whatsappConfig: form.whatsappConfig,
         adminName: form.adminName.trim() || `${form.name.trim()} Admin`,
+        doctorQualification: form.doctorQualification.trim(),
         adminEmail: form.adminEmail.trim(),
         ...(form.password ? { password: form.password } : {}),
       };
@@ -1701,6 +1706,18 @@ export default function SuperAdminPage() {
                     </div>
 
                     <div>
+                      <label className="block text-xs font-semibold text-ink mb-1">
+                        Doctor Qualification (Printed on Reports &amp; Certificates)
+                      </label>
+                      <input
+                        value={form.doctorQualification}
+                        onChange={(e) => setForm({ ...form, doctorQualification: e.target.value })}
+                        placeholder="e.g. M.V.Sc (Surgery & Radiology) / M.B.B.S., M.D."
+                        className="w-full h-10 px-3 rounded-xl border border-line text-sm"
+                      />
+                    </div>
+
+                    <div>
                       <label className="block text-xs font-semibold text-ink mb-1">Admin Login Email *</label>
                       <input
                         type="email"
@@ -1712,7 +1729,7 @@ export default function SuperAdminPage() {
                       />
                     </div>
 
-                    <div className="md:col-span-2">
+                    <div>
                       <label className="block text-xs font-semibold text-ink mb-1">
                         {form.id ? 'Reset Admin Password (leave blank to keep unchanged)' : 'Create Password *'}
                       </label>

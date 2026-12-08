@@ -19,7 +19,7 @@ const actionButton = 'w-10 h-10 rounded-lg flex items-center justify-center tran
 export default function ReportsPage() {
   const { db } = useDB();
   const { features } = useFeatures();
-  const { isHuman } = useHospital();
+  const { hospital, isHuman } = useHospital();
   const [reports, setReports] = useState<SavedReport[]>([]);
   const [loadError, setLoadError] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -76,14 +76,18 @@ export default function ReportsPage() {
         interpretation: full.interpretation,
         title: full.title || `${pet.name}-${full.reportType}`,
         isHuman: isHuman || full.petSnapshot?.species === 'Human',
+        clinicName: hospital?.name,
         owner,
         pet,
         patientDetails: full.patientDetails || {
           sampleNo: '', date: new Date().toISOString().slice(0, 10), ageGender: '', registeredOn: '',
-          sampleType: '', referredBy: '', doctorName: isHuman ? 'Attending Physician' : 'Dr. Arshi K. Vala', doctorPosition: isHuman ? 'M.B.B.S. / M.D.' : 'M.V.Sc (SURGERY & RADIOLOGY)', uhid: '',
+          sampleType: '', referredBy: '',
+          doctorName: hospital?.adminName || (isHuman ? 'Attending Physician' : 'Attending Doctor'),
+          doctorPosition: hospital?.doctorQualification || (isHuman ? 'M.B.B.S. / M.D.' : ''),
+          uhid: '',
         },
         analytes: full.analytes || [],
-        logoDataUrl: full.logoData || undefined,
+        logoDataUrl: full.logoData || hospital?.logoDataUrl || undefined,
       };
       const pdfBlob = createReportPdf(draft);
       openPdfBlobInNewTab(pdfBlob);

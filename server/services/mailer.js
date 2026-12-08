@@ -19,7 +19,7 @@ const sendPasswordResetEmail = async ({ to, name, resetUrl }) => {
   await getTransporter().sendMail({
     from: process.env.SMTP_FROM || process.env.SMTP_USER,
     to,
-    subject: 'Reset your New Life Pet Hospital password',
+    subject: 'Reset your clinic portal password',
     text: `Hi ${name},\n\nWe received a request to reset your password. Open this link within 1 hour to choose a new one:\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
     html: `<p>Hi ${name},</p><p>We received a request to reset your password. The link below is valid for 1 hour.</p><p><a href="${resetUrl}">Reset your password</a></p><p>If you did not request this, you can ignore this email.</p>`,
   });

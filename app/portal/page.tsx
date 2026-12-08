@@ -257,11 +257,15 @@ export default function PatientPortalPage() {
           interpretation: full.interpretation,
           title: full.title || `${petRec.name}-${full.reportType}`,
           isHuman: isHuman || petRec.species === 'Human',
+          clinicName: data.hospital?.name,
           owner: ownerRec,
           pet: petRec,
           patientDetails: full.patientDetails || {
             sampleNo: '', date: data.today, ageGender: '', registeredOn: '', sampleType: '',
-            referredBy: '', doctorName: isHuman ? 'Attending Physician' : 'Attending Veterinarian', doctorPosition: '', uhid: '',
+            referredBy: '',
+            doctorName: data.hospital?.adminName || (isHuman ? 'Attending Physician' : 'Attending Doctor'),
+            doctorPosition: data.hospital?.doctorQualification || '',
+            uhid: '',
           },
           analytes: full.analytes || [],
           logoDataUrl: full.logoData || data.hospital.logoDataUrl || undefined,
@@ -297,6 +301,8 @@ export default function PatientPortalPage() {
           address: full.letterhead?.address || data.hospital.address,
           phone: full.letterhead?.phone || data.hospital.phone,
           email: full.letterhead?.email || data.hospital.email,
+          doctorName: full.letterhead?.doctorName || data.hospital.adminName || DEFAULT_LETTERHEAD.doctorName,
+          doctorPosition: full.letterhead?.doctorPosition || data.hospital.doctorQualification || DEFAULT_LETTERHEAD.doctorPosition,
           logoDataUrl: full.letterhead?.logoDataUrl || data.hospital.logoDataUrl || DEFAULT_LETTERHEAD.logoDataUrl,
         };
         const blob = createCertificatePdf(full, lh, full.includeHeader !== false);

@@ -1,7 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { applyBioDefaults, applyCbcReferenceRanges, formatPetAge, normalizeReferenceRange, normalizeResultValue, resultInRange } from './report-parser';
 import type { ReportAnalyte, ReportDraft, ReportType } from './report-types';
-import { DEFAULT_REPORT_BANNER } from './report-default-banner';
 
 const TEXT_COLOR: [number, number, number] = [25, 25, 25];
 const IN_RANGE_COLOR: [number, number, number] = [30, 80, 200];
@@ -29,20 +28,19 @@ function formatSlashDate(dateStr?: string): string {
   return dateStr;
 }
 
-function formatRefBy(ref?: string, isHuman = false): string {
-  if (!ref || !ref.trim()) return isHuman ? 'OPD / Self' : 'Dr.ARSHI VALA (M.V.Sc)';
+function formatRefBy(ref?: string): string {
+  if (!ref || !ref.trim()) return 'OPD / Self';
   const cleaned = ref.trim();
-  if (!isHuman && /Dr\.?\s*ARSHI\s*VALA/i.test(cleaned)) {
-    return 'Dr.ARSHI VALA (M.V.Sc)';
-  }
-  if (!isHuman && cleaned.includes('M.V.Sc') && !cleaned.includes('(M.V.Sc)')) {
+  if (cleaned.includes('M.V.Sc') && !cleaned.includes('(M.V.Sc)')) {
     return cleaned.replace('M.V.Sc', '(M.V.Sc)');
   }
   return cleaned;
 }
 
 function formatDoctorName(name?: string, isHuman = false): string {
-  const d = (name || (isHuman ? 'Attending Physician' : 'Dr. Arshi K. Vala')).trim();
+  const fallback = isHuman ? 'Attending Physician' : 'Attending Doctor';
+  const d = (name || fallback).trim();
+  if (d === 'Attending Physician' || d === 'Attending Doctor') return d;
   if (isHuman && !/^Dr\.?\s+/i.test(d)) return d;
   if (/^Dr\.?\s+/i.test(d)) return d;
   return `Dr. ${d}`;
@@ -52,8 +50,8 @@ function drawHeaderSection(doc: jsPDF, draft: ReportDraft): number {
   const { owner, pet, patientDetails } = draft;
   const isHuman = Boolean(draft.isHuman || pet?.species === 'Human');
 
-  // 1. Logo on Left Side
-  const logo = draft.logoDataUrl || (isHuman ? '' : DEFAULT_REPORT_BANNER);
+  // 1. Logo on Left Side (or Clinic Name fallback when no logo is uploaded)
+  const logo = draft.logoDataUrl || '';
   const logoTop = 25;
   const targetLogoH = 54;
   let logoH = targetLogoH;
@@ -70,6 +68,11 @@ function drawHeaderSection(doc: jsPDF, draft: ReportDraft): number {
     } catch {
       logoBottom = logoTop + 54;
     }
+  } else if (draft.clinicName) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(...IN_RANGE_COLOR);
+    doc.text(doc.splitTextToSize(draft.clinicName, 92), 38, 46);
   }
 
   // 2. Patient Details on Right Side - vertically centered in line with the logo
@@ -117,7 +120,7 @@ function drawHeaderSection(doc: jsPDF, draft: ReportDraft): number {
   const dateVal = formatSlashDate(patientDetails.date);
 
   // Ref. By
-  const refByVal = formatRefBy(patientDetails.referredBy, isHuman);
+  const refByVal = formatRefBy(patientDetails.referredBy);
 
   // Column 1 (X: 160 to 355)
   const col1LabelX = 160;
@@ -301,12 +304,11 @@ function drawDoctorSignature(doc: jsPDF, draft: ReportDraft, sigY = 720): void {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.text(formatDoctorName(draft.patientDetails.doctorName, isHuman), 420, sigY + 14);
-  doc.setFont('helvetica', 'normal');
-  doc.text(
-    draft.patientDetails.doctorPosition || (isHuman ? 'M.B.B.S. / M.D.' : 'M.V.Sc (SURGERY & RADIOLOGY)'),
-    420,
-    sigY + 26,
-  );
+  const qualification = (draft.patientDetails.doctorPosition || (isHuman ? 'M.B.B.S. / M.D.' : '')).trim();
+  if (qualification) {
+    doc.setFont('helvetica', 'normal');
+    doc.text(qualification, 420, sigY + 26);
+  }
   const approvedDate = formatApprovedDate(draft.patientDetails.date);
   doc.setFontSize(7.5);
   doc.setTextColor(60, 60, 60);

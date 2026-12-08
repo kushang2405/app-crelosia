@@ -242,7 +242,7 @@ router.post(
     if (!to) return res.status(400).json({ error: 'NO_PHONE', message: 'Provide a valid phone number to test.' });
 
     const isHuman = hospital?.clinicType === 'human';
-    const ownerName = req.body?.ownerName || (isHuman ? 'Aarav Patel' : 'Dr. Arshi Vala');
+    const ownerName = req.body?.ownerName || (isHuman ? 'Aarav Patel' : 'Pet Parent');
     const petName = req.body?.petName || (isHuman ? 'General Consultation' : 'Buddy');
     const dateTime = req.body?.dateTime || 'tomorrow at 10:30 AM';
 

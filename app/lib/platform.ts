@@ -54,32 +54,23 @@ export type Branch = {
 
 export const clinics: Clinic[] = [
   {
-    id: 'clinic-nlph',
-    name: 'New Life Pet Hospital',
-    legalName: 'New Life Pet Hospital',
-    phone: '+91 84888 20880',
-    email: 'info@newlifepethospital.com',
-    address: 'Opp. Amisha hotel, Between Delhigate & Lal Darwaja, Una Pani Road, Near Railway Station, Surat, Gujarat',
+    id: 'clinic-default',
+    name: 'Crelosia Clinic',
+    legalName: 'Crelosia Clinic',
+    phone: '',
+    email: '',
+    address: '',
   },
 ];
 
 export const branches: Branch[] = [
   {
-    id: 'branch-surat-central',
-    clinicId: 'clinic-nlph',
-    name: 'Surat Central',
-    phone: '+91 84888 20880',
-    email: 'info@newlifepethospital.com',
-    address: 'Opp. Amisha hotel, Between Delhigate & Lal Darwaja, Una Pani Road, Near Railway Station, Surat, Gujarat',
-    status: 'Active',
-  },
-  {
-    id: 'branch-vesu',
-    clinicId: 'clinic-nlph',
-    name: 'Vesu Branch',
-    phone: '+91 98791 22334',
-    email: 'vesu@newlifepethospital.com',
-    address: 'Vesu Main Road, Surat, Gujarat',
+    id: 'branch-main',
+    clinicId: 'clinic-default',
+    name: 'Main Branch',
+    phone: '',
+    email: '',
+    address: '',
     status: 'Active',
   },
 ];

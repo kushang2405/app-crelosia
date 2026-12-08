@@ -111,6 +111,8 @@ function serializeHospitalForClient(hospital) {
       ...Hospital.DEFAULT_ALLOWED_PAGES,
       ...(h.allowedPages || {}),
     },
+    adminName: h.adminName || '',
+    doctorQualification: h.doctorQualification || '',
     bookingConfig: sanitizeBookingConfig(h.bookingConfig),
     whatsappConfigured: Boolean(h.whatsappConfig?.accessToken && h.whatsappConfig?.phoneNumberId),
   };
@@ -430,7 +432,7 @@ const setStaffPassword = asyncHandler(async (req, res) => {
 
 const register = asyncHandler(async (req, res) => {
   const {
-    name, email, password, phone, clinicName, branchName, address, clinicType,
+    name, email, password, phone, clinicName, branchName, address, clinicType, doctorQualification,
   } = req.body;
 
   if (!name || !email || !password || !clinicName || !branchName) {
@@ -485,6 +487,7 @@ const register = asyncHandler(async (req, res) => {
       ...(normalizedType === 'human' ? { grooming: false, boarding: false } : {}),
     },
     adminName: name.trim(),
+    doctorQualification: String(doctorQualification || '').trim(),
     adminEmail: email.toLowerCase(),
   });
 

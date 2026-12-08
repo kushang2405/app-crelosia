@@ -20,7 +20,7 @@ async function getWhatsappConfigForHospital(hospitalOrId) {
 
   return {
     hospitalId: hospital?._id ? hospital._id.toString() : typeof hospitalOrId === 'string' ? hospitalOrId : 'default',
-    clinicName: hospital?.name || 'New Life Pet Hospital',
+    clinicName: hospital?.name || 'Crelosia Clinic',
     clinicType: hospital?.clinicType || 'veterinary',
     token: (cfg.accessToken || (allowEnvFallback ? process.env.WHATSAPP_ACCESS_TOKEN : '') || '').trim(),
     phoneNumberId: (cfg.phoneNumberId || (allowEnvFallback ? process.env.WHATSAPP_PHONE_NUMBER_ID : '') || '').trim(),

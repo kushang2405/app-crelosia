@@ -82,11 +82,11 @@ export const LANGUAGE_LOCALES: Record<string, string> = {
 };
 
 export const defaultSettings: ClinicSettings = {
-  clinicName: 'New Life Pet Hospital',
-  legalName: 'New Life Pet Hospital',
-  phone: '+91 84888 20880',
-  email: 'contact@newlifepethospital.com',
-  address: 'Opp. Amisha hotel, Between Delhigate & Lal Darwaja, Una Pani Road, Near Railway Station, Surat, Gujarat',
+  clinicName: 'Crelosia Clinic',
+  legalName: 'Crelosia Clinic',
+  phone: '',
+  email: '',
+  address: '',
   website: '',
   taxId: '',
   registrationNumber: '',
@@ -110,8 +110,8 @@ export const defaultSettings: ClinicSettings = {
   theme: 'light',
   primaryColor: '#4C1D95',
   fontSize: 'medium',
-  emailFrom: 'contact@newlifepethospital.com',
-  emailReplyTo: 'contact@newlifepethospital.com',
+  emailFrom: '',
+  emailReplyTo: '',
   smsProvider: 'Meta WhatsApp Cloud API',
   lowStockThreshold: '10',
   appointmentSlotMin: '30',
