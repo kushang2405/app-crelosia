@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 96" fill="none">
+  <defs>
+    <linearGradient id="crelosia-logo-grad" x1="20" y1="15" x2="80" y2="85" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4C1D95" />
+      <stop offset="100%" stop-color="#7C3AED" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(8, 8) scale(0.8)">
+    <path
+      d="M 69 31 L 50 20 L 24 35 L 24 65 L 50 80 L 69 69"
+      stroke="url(#crelosia-logo-grad)"
+      stroke-width="11.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M 38 50 L 46 50 L 51 38 L 57 62 L 62 50 L 76 50"
+      stroke="#F17F65"
+      stroke-width="6.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+  <text
+    x="102"
+    y="56"
+    font-family="'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, sans-serif"
+    font-size="40"
+    font-weight="800"
+    letter-spacing="-1.2"
+    fill="#1A0D2E"
+  >Crelosia</text>
+  <text
+    x="104"
+    y="76"
+    font-family="'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, sans-serif"
+    font-size="12"
+    font-weight="600"
+    letter-spacing="1.8"
+    fill="#6E6484"
+  >CLINIC PLATFORM</text>
+</svg>
