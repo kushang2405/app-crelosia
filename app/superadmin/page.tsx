@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'motion/react';
+import { APPLE_SPRINGS } from '../lib/apple-motion';
 import {
   Building2,
   MessageSquare,
@@ -228,20 +230,20 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
-        checked ? 'bg-plum' : 'bg-ink/20'
+      className={`relative inline-flex h-[26px] w-[44px] shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 active:scale-95 ${
+        checked ? 'bg-appleGreen' : 'bg-ink/[0.16]'
       }`}
     >
       <span
-        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
-          checked ? 'translate-x-5' : 'translate-x-0'
+        className={`pointer-events-none inline-block h-[22px] w-[22px] transform rounded-full bg-white shadow-sm transition duration-200 ease-out-soft ${
+          checked ? 'translate-x-[18px]' : 'translate-x-0'
         }`}
       />
     </button>
   );
 }
 
-const CHART_COLORS = ['#4C1D95', '#0EA5E9', '#10B981', '#F59E0B', '#EC4899', '#6366F1'];
+const CHART_COLORS = ['#4C1D95', '#7C3AED', '#34C759', '#FF9500', '#FF3B30', '#30B0C7'];
 
 export default function SuperAdminPage() {
   const router = useRouter();
@@ -611,43 +613,61 @@ export default function SuperAdminPage() {
   return (
     <div className="min-h-screen bg-canvas">
       {/* Top Bar */}
-      <header className="sticky top-0 z-20 bg-surface/95 backdrop-blur border-b border-line px-4 md:px-8 py-3.5">
+      <header className="sticky top-0 z-20 apple-glass border-b border-ink/[0.06] px-4 md:px-8 py-3.5">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <CrelosiaIcon className="w-10 h-10 shrink-0 shadow-sm" />
+            <CrelosiaIcon className="w-10 h-10 shrink-0 shadow-apple-sm" />
             <div>
-              <h1 className="text-base font-bold text-ink">Crelosia Super Admin Console</h1>
-              <p className="text-xs text-ink/50">
+              <h1 className="apple-heading text-[16px] font-semibold text-ink">Crelosia Super Admin Console</h1>
+              <p className="text-[11.5px] text-ink/50">
                 Multi-Tenant Client Management • Dynamic Meta WhatsApp • Platform Analytics
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-xl bg-lilac/60 p-1 border border-line">
+            <div className="inline-flex rounded-[12px] bg-ink/[0.055] p-1 border border-ink/[0.05]">
               <button
                 onClick={() => setMainTab('analytics')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  mainTab === 'analytics' ? 'bg-white text-plum shadow-sm' : 'text-ink/60 hover:text-plum'
+                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-xs font-semibold transition-colors active:scale-[0.98] ${
+                  mainTab === 'analytics' ? 'text-ink' : 'text-ink/60 hover:text-ink'
                 }`}
               >
-                <BarChart3 className="w-3.5 h-3.5" />
-                Analytics & Reports
+                {mainTab === 'analytics' && (
+                  <motion.span
+                    layoutId="sa-main-tab"
+                    transition={APPLE_SPRINGS.snappy}
+                    className="absolute inset-0 rounded-[9px] bg-surface shadow-apple-sm border border-ink/[0.04]"
+                  />
+                )}
+                <span className="relative z-10 inline-flex items-center gap-1.5">
+                  <BarChart3 className={`w-3.5 h-3.5 ${mainTab === 'analytics' ? 'text-plum' : ''}`} />
+                  Analytics & Reports
+                </span>
               </button>
               <button
                 onClick={() => setMainTab('hospitals')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  mainTab === 'hospitals' ? 'bg-white text-plum shadow-sm' : 'text-ink/60 hover:text-plum'
+                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-xs font-semibold transition-colors active:scale-[0.98] ${
+                  mainTab === 'hospitals' ? 'text-ink' : 'text-ink/60 hover:text-ink'
                 }`}
               >
-                <Building2 className="w-3.5 h-3.5" />
-                Clients ({hospitals.length})
+                {mainTab === 'hospitals' && (
+                  <motion.span
+                    layoutId="sa-main-tab"
+                    transition={APPLE_SPRINGS.snappy}
+                    className="absolute inset-0 rounded-[9px] bg-surface shadow-apple-sm border border-ink/[0.04]"
+                  />
+                )}
+                <span className="relative z-10 inline-flex items-center gap-1.5">
+                  <Building2 className={`w-3.5 h-3.5 ${mainTab === 'hospitals' ? 'text-plum' : ''}`} />
+                  Clients ({hospitals.length})
+                </span>
               </button>
             </div>
 
             <button
               onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-plum text-white text-xs font-semibold hover:bg-plum/90 shadow-sm"
+              className="hv-lift inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[11px] bg-plum text-white text-xs font-semibold hover:bg-grape shadow-apple-sm"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Client
@@ -655,7 +675,7 @@ export default function SuperAdminPage() {
 
             <button
               onClick={handleLogout}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-line bg-white hover:bg-lilac text-ink/70 hover:text-plum text-xs font-medium"
+              className="hv-lift flex items-center gap-1.5 px-3 py-2 rounded-[11px] border border-ink/[0.1] bg-surface hover:bg-ink/[0.04] text-ink/75 hover:text-ink text-xs font-medium shadow-apple-sm"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign out
@@ -1046,13 +1066,26 @@ export default function SuperAdminPage() {
       </main>
 
       {/* Create / Edit Client Hospital Modal */}
+      <AnimatePresence>
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl border border-line shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2, ease: 'easeOut' }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-[6px]"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={APPLE_SPRINGS.ui}
+            className="bg-surface rounded-[24px] border border-ink/[0.08] shadow-apple-sheet w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden"
+          >
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-line flex items-center justify-between bg-surface">
+            <div className="px-6 py-4 border-b border-ink/[0.06] flex items-center justify-between bg-surface/85 backdrop-blur-xl">
               <div>
-                <h2 className="text-base font-bold text-ink">
+                <h2 className="apple-heading text-[16px] font-semibold text-ink">
                   {form.id ? `Configure Client: ${form.name}` : 'Add New Client Hospital'}
                 </h2>
                 <p className="text-xs text-ink/50">
@@ -1062,7 +1095,7 @@ export default function SuperAdminPage() {
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="w-8 h-8 rounded-lg hover:bg-lilac text-ink/60 flex items-center justify-center"
+                className="hv-icon w-8 h-8 rounded-full bg-ink/[0.05] hover:bg-ink/[0.1] text-ink/60 flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1770,18 +1803,27 @@ export default function SuperAdminPage() {
                 </div>
               </div>
             </form>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
+      <AnimatePresence>
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-ink text-white text-xs font-medium shadow-lg">
+        <motion.div
+          initial={{ opacity: 0, y: 12, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 8, scale: 0.96 }}
+          transition={APPLE_SPRINGS.snappy}
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full bg-ink/90 backdrop-blur-xl text-white text-xs font-medium shadow-apple-sheet"
+        >
           <span>{toast}</span>
           <button type="button" onClick={() => setToast('')} className="text-white/70 hover:text-white">
             <X className="w-3.5 h-3.5" />
           </button>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

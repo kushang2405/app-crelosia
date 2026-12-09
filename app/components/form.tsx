@@ -1,7 +1,7 @@
 'use client';
 
 /* ════════════════════════════════════════════════════════════════════
-   Custom form controls — Vetnora
+   Custom form controls — Crelosia
    ────────────────────────────────────────────────────────────────────
    Every control here is hand-built: no native <select> dropdown, no
    native date picker, no native radio/checkbox rendering. Inputs that
@@ -16,6 +16,8 @@
 import {
   ReactNode, useState, useRef, useEffect, useMemo, useCallback, useId, Children, isValidElement,
 } from 'react';
+import { motion } from 'motion/react';
+import { APPLE_SPRINGS, useAppleReducedMotion } from '../lib/apple-motion';
 import {
   ChevronDown, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Check, X,
   Minus, Plus, Search, Clock, Upload, AlertCircle, LucideIcon,
@@ -109,13 +111,13 @@ function useDropDirection(open: boolean, triggerRef: React.RefObject<HTMLElement
 
 /* Base control chrome, shared by every text-ish control. */
 const CONTROL_BASE =
-  'w-full rounded-xl border bg-white text-sm text-ink transition-all duration-200 outline-none';
-const CONTROL_IDLE = 'border-line hover:border-plum/35';
-const CONTROL_FOCUS = 'focus:border-plum focus:ring-4 focus:ring-lilac';
+  'w-full rounded-[12px] border bg-surface/95 text-sm text-ink transition-all duration-150 outline-none';
+const CONTROL_IDLE = 'border-ink/[0.11] dark:border-white/[0.14] hover:border-ink/[0.24] dark:hover:border-white/[0.25]';
+const CONTROL_FOCUS = 'focus:border-plum focus:ring-[3.5px] focus:ring-plum/20';
 const CONTROL_ERROR = 'border-coral hover:border-coral focus:border-coral focus:ring-coral/20';
 
 /** Legacy export — still used by a few plain inputs. */
-export const inputCls = `${CONTROL_BASE} ${CONTROL_IDLE} ${CONTROL_FOCUS} h-10 px-3.5 placeholder:text-ink/30`;
+export const inputCls = `${CONTROL_BASE} ${CONTROL_IDLE} ${CONTROL_FOCUS} h-10 px-3.5 placeholder:text-ink/35`;
 
 /* ---------------------------------------------------------------- */
 /* Field — label / hint / error wrapper                              */
@@ -133,7 +135,7 @@ export function Field({
 }) {
   return (
     <div className={`block ${className}`}>
-      <span className="text-[11px] font-semibold text-ink/55 uppercase tracking-wide">
+      <span className="text-[11.5px] font-medium text-ink/65 tracking-[0.005em]">
         {label}
         {required && <span className="text-coral ml-0.5">*</span>}
       </span>
@@ -395,8 +397,8 @@ export function Select({
         <div
           id={listboxId}
           role="listbox"
-          className={`absolute z-[70] left-0 right-0 min-w-full bg-white rounded-xl border border-line shadow-[0_16px_40px_-8px_rgba(26,13,46,0.22)] overflow-hidden animate-popIn
-            ${dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
+          className={`apple-popover absolute z-[70] left-0 right-0 min-w-full rounded-2xl overflow-hidden animate-popIn
+            ${dropUp ? 'bottom-full mb-1.5 origin-bottom' : 'top-full mt-1.5 origin-top'}`}
         >
           {withSearch && (
             <div className="p-2 border-b border-line">
@@ -604,8 +606,8 @@ export function DatePicker({
 
       {open && (
         <div
-          className={`absolute z-[70] left-0 w-[290px] bg-white rounded-2xl border border-line shadow-[0_16px_40px_-8px_rgba(26,13,46,0.22)] p-3 animate-popIn
-            ${dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
+          className={`apple-popover absolute z-[70] left-0 w-[290px] rounded-2xl p-3 animate-popIn
+            ${dropUp ? 'bottom-full mb-1.5 origin-bottom' : 'top-full mt-1.5 origin-top'}`}
         >
           {/* Header: prev — label (switches mode) — next */}
           <div className="flex items-center gap-1.5 mb-2.5">
@@ -853,8 +855,8 @@ export function TimeInput({
       {open && (
         <div
           ref={listRef}
-          className={`absolute z-[70] left-0 right-0 min-w-full max-h-56 overflow-y-auto bg-white rounded-xl border border-line shadow-[0_16px_40px_-8px_rgba(26,13,46,0.22)] py-1 animate-popIn
-            ${dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
+          className={`apple-popover absolute z-[70] left-0 right-0 min-w-full max-h-56 overflow-y-auto rounded-2xl py-1 animate-popIn
+            ${dropUp ? 'bottom-full mb-1.5 origin-bottom' : 'top-full mt-1.5 origin-top'}`}
         >
           {slots.length === 0 ? (
             <div className="px-3 py-5 text-center text-xs text-ink/40">
@@ -1404,6 +1406,7 @@ export function Switch({
   className?: string;
 }) {
   const [on, emit] = useBoolValue<boolean>(checked, defaultChecked, onChange, true);
+  const reduced = useAppleReducedMotion();
   return (
     <label className={`flex items-center gap-3 group ${disabled ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer'} ${className}`}>
       <button
@@ -1412,17 +1415,18 @@ export function Switch({
         aria-checked={on}
         disabled={disabled}
         onClick={() => emit(!on)}
-        className={`relative w-10 h-[22px] shrink-0 rounded-full transition-all duration-200 outline-none focus-visible:ring-4 focus-visible:ring-lilac
-          ${on ? 'bg-plum' : 'bg-ink/15 group-hover:bg-ink/25'}`}
+        className={`relative flex items-center w-[44px] h-[26px] p-[2px] shrink-0 rounded-full transition-colors duration-200 outline-none focus-visible:ring-4 focus-visible:ring-plum/20 active:scale-[0.96]
+          ${on ? 'bg-appleGreen justify-end' : 'bg-ink/[0.16] dark:bg-white/[0.18] justify-start group-hover:bg-ink/[0.24]'}`}
       >
-        <span
-          className={`absolute top-[3px] w-4 h-4 rounded-full bg-white shadow-sm transition-all duration-200 ease-out-soft
-            ${on ? 'left-[21px]' : 'left-[3px]'} ${!disabled ? 'group-active:scale-90' : ''}`}
+        <motion.span
+          layout={!reduced}
+          transition={reduced ? APPLE_SPRINGS.reduced : APPLE_SPRINGS.snappy}
+          className="w-[22px] h-[22px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.22),0_1px_1px_rgba(0,0,0,0.12)]"
         />
       </button>
       {(label || hint) && (
         <span className="min-w-0 select-none">
-          {label && <span className="block text-xs font-medium text-ink/80 leading-snug">{label}</span>}
+          {label && <span className="block text-[13px] font-medium text-ink/85 leading-snug">{label}</span>}
           {hint && <span className="block text-[11px] text-ink/45 mt-0.5">{hint}</span>}
         </span>
       )}
@@ -1431,7 +1435,7 @@ export function Switch({
 }
 
 /* ---------------------------------------------------------------- */
-/* SegmentedControl — pill tab switcher                              */
+/* SegmentedControl — Apple floating-pill tab switcher               */
 /* ---------------------------------------------------------------- */
 
 export function SegmentedControl({
@@ -1442,8 +1446,13 @@ export function SegmentedControl({
   options: { value: string; label: string; icon?: LucideIcon }[];
   className?: string;
 }) {
+  const scopeId = useId();
+  const reduced = useAppleReducedMotion();
   return (
-    <div className={`inline-flex items-center gap-1 p-1 rounded-xl bg-canvas border border-line ${className}`} role="tablist">
+    <div
+      className={`inline-flex items-center gap-1 p-1 rounded-[12px] bg-ink/[0.055] dark:bg-white/[0.08] border border-ink/[0.05] dark:border-white/[0.07] ${className}`}
+      role="tablist"
+    >
       {options.map((o) => {
         const sel = o.value === value;
         const Icon = o.icon;
@@ -1454,10 +1463,20 @@ export function SegmentedControl({
             role="tab"
             aria-selected={sel}
             onClick={() => onChange(o.value)}
-            className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-plum/40
-              ${sel ? 'bg-white text-plum shadow-sm' : 'text-ink/55 hover:text-ink hover:bg-white/60'}`}
+            className={`relative inline-flex items-center gap-1.5 px-3 h-7 rounded-[9px] text-xs font-semibold transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-plum/30 active:scale-[0.98]
+              ${sel ? 'text-ink' : 'text-ink/55 hover:text-ink'}`}
           >
-            {Icon && <Icon className="w-3.5 h-3.5" />} {o.label}
+            {sel && (
+              <motion.span
+                layoutId={reduced ? undefined : `seg-pill-${scopeId}`}
+                transition={APPLE_SPRINGS.snappy}
+                className="absolute inset-0 rounded-[9px] bg-surface shadow-apple-sm border border-ink/[0.04] dark:border-white/[0.08]"
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              {Icon && <Icon className={`w-3.5 h-3.5 ${sel ? 'text-plum' : ''}`} />}
+              {o.label}
+            </span>
           </button>
         );
       })}

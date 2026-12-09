@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PawPrint, UserRound, Plus, Phone, Cake, Scale, Edit2, Trash2, X, Cpu, Crown, Award, CreditCard, Droplets, Ruler, ShieldAlert, FileDown, FileText } from 'lucide-react';
 import Shell from '../components/Shell';
-import { Card, Badge, Button, EmptyState, Modal, Field, Input, SearchInput, NumberInput, Textarea, Select, DateInput } from '../components/ui';
+import { Card, Badge, Button, EmptyState, Modal, Field, Input, SearchInput, NumberInput, Textarea, Select, DateInput, SegmentedControl } from '../components/ui';
 import { PetProfileDrawer } from '../components/pet-profile';
 import { useDB, Owner, Pet, newId, today } from '../lib/store';
 import { useHospital } from '../lib/hospital';
@@ -44,6 +44,12 @@ export default function PatientsPage() {
   const [form, setForm] = useState(defaultForm);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [ownerErrors, setOwnerErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const q = new URLSearchParams(window.location.search).get('q');
+    if (q) setQuery(q);
+  }, []);
 
   const sortedOwners = useMemo(() => {
     if (!db?.owners) return [];
@@ -278,30 +284,22 @@ export default function PatientsPage() {
 
   return (
     <Shell module="patients" title="Patients" subtitle={isHuman ? 'Human patient health records, demographics, and contacts' : 'Digital pet profiles and their owners'}>
-      <div className="flex flex-col sm:flex-row gap-3 mb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
         <SearchInput
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={isHuman ? 'Search by patient name, phone, UHID, ABHA ID…' : 'Search by pet name, breed, owner, microchip, QR…'}
           className="flex-1"
         />
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-white border border-line max-w-full overflow-x-auto [scrollbar-width:none] shrink-0">
-          {(['pets', 'owners', 'files'] as const).map((tb) => (
-            <button
-              key={tb}
-              onClick={() => setTab(tb)}
-              className={`px-3 h-8 rounded-md text-xs font-medium capitalize shrink-0 whitespace-nowrap transition-colors ${
-                tab === tb ? 'bg-lilac text-plum' : 'text-ink/60 hover:bg-canvas'
-              }`}
-            >
-              {tb === 'pets'
-                ? (isHuman ? 'Patients' : 'Pets')
-                : tb === 'owners'
-                ? (isHuman ? 'Contacts / Families' : 'Owners')
-                : 'History Files (PDF)'}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          value={tab}
+          onChange={(v) => setTab(v as 'pets' | 'owners' | 'files')}
+          options={[
+            { value: 'pets', label: isHuman ? 'Patients' : 'Pets' },
+            { value: 'owners', label: isHuman ? 'Contacts' : 'Owners' },
+            { value: 'files', label: 'History Files' },
+          ]}
+        />
         <Button onClick={openNew}>
           <Plus className="w-4 h-4" /> Add patient
         </Button>
@@ -338,15 +336,8 @@ export default function PatientsPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1 transition-opacity">
-                      <button
-                        onClick={() => downloadPatientHistoryPdf({ pet: p, owner: o, db, hospital, settings })}
-                        className="w-7 h-7 rounded-lg hover:bg-lilac text-ink/40 hover:text-plum flex items-center justify-center transition-colors"
-                        title="Download Full History File (PDF)"
-                      >
-                        <FileDown className="w-4 h-4" />
-                      </button>
                       <button onClick={() => openEdit(p)} className="w-7 h-7 rounded-lg hover:bg-canvas text-ink/40 hover:text-ink flex items-center justify-center transition-colors">
-                        <Edit2 className="w-5 h-5" />
+                        <Edit2 className="w-4 h-4" />
                       </button>
                       <button onClick={() => deletePet(p.id)} className="w-7 h-7 rounded-lg hover:bg-coral/10 text-ink/40 hover:text-coral flex items-center justify-center transition-colors">
                         <Trash2 className="w-3.5 h-3.5" />

@@ -14,7 +14,7 @@ import type { ReportDraft, SavedReport } from '../lib/report-types';
 import { useFeatures } from '../lib/features';
 import { useHospital } from '../lib/hospital';
 
-const actionButton = 'w-10 h-10 rounded-lg flex items-center justify-center transition-colors hv-icon';
+const actionButton = 'w-9 h-9 rounded-full flex items-center justify-center transition-colors hv-icon';
 
 export default function ReportsPage() {
   const { db } = useDB();
@@ -152,7 +152,7 @@ export default function ReportsPage() {
           ]}
         />
         {/* Mobile Cards View (< md) */}
-        <div className="block md:hidden border border-line rounded-xl divide-y divide-line overflow-hidden bg-white mb-4">
+        <div className="block md:hidden border border-ink/[0.08] rounded-2xl divide-y divide-ink/[0.06] overflow-hidden bg-surface mb-4">
           {pageData.rows.map((report) => (
             <div key={report.id} className="p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
@@ -196,7 +196,7 @@ export default function ReportsPage() {
         </div>
 
         {/* Desktop Table View (>= md) */}
-        <div className="hidden md:block overflow-x-auto border border-line rounded-xl">
+        <div className="hidden md:block overflow-x-auto border border-ink/[0.08] rounded-2xl overflow-hidden">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-canvas text-ink/55 text-xs">
               <tr>

@@ -39,7 +39,7 @@ type PaginationProps = {
   onPage: (page: number) => void;
 };
 
-const navButton = 'w-9 h-9 rounded-lg border border-line flex items-center justify-center text-ink/70 transition-colors hover:bg-lilac hover:text-plum disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink/70';
+const navButton = 'hv-icon w-9 h-9 rounded-full border border-ink/[0.1] dark:border-white/[0.12] bg-surface flex items-center justify-center text-ink/70 transition-colors hover:bg-ink/[0.05] hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-surface';
 
 export function Pagination({ page, totalPages, total, pageSize = PAGE_SIZE, onPage }: PaginationProps) {
   if (total === 0) return null;
@@ -47,12 +47,12 @@ export function Pagination({ page, totalPages, total, pageSize = PAGE_SIZE, onPa
   const to = Math.min(total, page * pageSize);
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4">
-      <span className="text-xs text-ink/55">Showing {from} to {to} of {total}</span>
+      <span className="tabular-nums text-xs text-ink/55">Showing {from} to {to} of {total}</span>
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => onPage(page - 1)} disabled={page <= 1} aria-label="Previous page" className={navButton}>
           <ChevronLeft className="w-4 h-4" />
         </button>
-        <span className="text-xs font-semibold text-ink/70 min-w-[88px] text-center">Page {page} of {totalPages}</span>
+        <span className="tabular-nums text-xs font-semibold text-ink/70 min-w-[88px] text-center">Page {page} of {totalPages}</span>
         <button type="button" onClick={() => onPage(page + 1)} disabled={page >= totalPages} aria-label="Next page" className={navButton}>
           <ChevronRight className="w-4 h-4" />
         </button>

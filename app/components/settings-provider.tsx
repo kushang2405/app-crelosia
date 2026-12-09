@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import { MotionConfig } from 'motion/react';
 import { fetchConfig, saveConfig } from '../lib/api';
 import { getToken, getUser } from '../lib/auth';
 import { getStoredHospital, HOSPITAL_KEY, HOSPITAL_CHANGE_EVENT, type HospitalProfile } from '../lib/hospital';
@@ -192,8 +193,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <SettingsContext.Provider value={{ settings, update, reset, loaded }}>
-      {children}
-    </SettingsContext.Provider>
+    <MotionConfig reducedMotion="user">
+      <SettingsContext.Provider value={{ settings, update, reset, loaded }}>
+        {children}
+      </SettingsContext.Provider>
+    </MotionConfig>
   );
 }

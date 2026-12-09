@@ -17,30 +17,44 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        /* Brand — deep violet by default, user-overridable */
-        plum: v('--c-plum'), // primary            #4C1D95
-        grape: v('--c-grape'), // darker: hover / active / gradients  #3B0764
-        lilac: v('--c-lilac'), // light tint (surfaces, badges)       #EDE9FE
-        iris: v('--c-iris'), // brighter violet for charts / highlights #7C3AED
-        /* Neutrals — purple-tinted */
-        ink: v('--c-ink'), //      #1A0D2E
-        canvas: v('--c-canvas'), // #FAF9FD
-        line: v('--c-line'), //    #E8E3F3
-        surface: v('--c-surface'), // card background (white in light mode)
-        muted: '#6E6484',
-        /* Accent */
-        coral: '#f17f65',
+        /* Brand — Apple Blue (#007AFF) by default, clinic-customizable */
+        plum: v('--c-plum'),
+        grape: v('--c-grape'),
+        lilac: v('--c-lilac'),
+        iris: v('--c-iris'),
+        /* Neutrals — Apple system canvas & hairline tokens */
+        ink: v('--c-ink'),
+        canvas: v('--c-canvas'),
+        line: v('--c-line'),
+        surface: v('--c-surface'),
+        muted: '#86868B',
+        /* Apple System Semantics */
+        coral: '#FF3B30',
+        appleGreen: '#34C759',
+        appleOrange: '#FF9500',
+        appleTeal: '#30B0C7',
       },
       boxShadow: {
-        soft: '0 14px 40px rgba(26, 13, 46, 0.06)',
-        lift: '0 10px 24px -6px rgb(var(--c-plum) / 0.28)',
-        'lift-sm': '0 6px 16px -4px rgb(var(--c-plum) / 0.22)',
+        soft: '0 1px 3px rgba(0, 0, 0, 0.04), 0 12px 32px -8px rgba(0, 0, 0, 0.06)',
+        'apple-sm': '0 1px 2px rgba(0, 0, 0, 0.05), 0 2px 8px rgba(0, 0, 0, 0.04)',
+        'apple-sheet': '0 24px 60px -12px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.06)',
+        lift: '0 8px 20px -6px rgb(var(--c-plum) / 0.34)',
+        'lift-sm': '0 4px 12px -4px rgb(var(--c-plum) / 0.24)',
       },
       fontFamily: {
-        sans: ['var(--font-plus-jakarta)', 'sans-serif'],
+        sans: [
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"SF Pro Text"',
+          '"SF Pro Display"',
+          'var(--font-plus-jakarta)',
+          'system-ui',
+          'sans-serif',
+        ],
       },
       transitionTimingFunction: {
-        'out-soft': 'cubic-bezier(0.22, 0.61, 0.36, 1)',
+        'out-soft': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'apple-spring': 'cubic-bezier(0.175, 0.885, 0.32, 1.1)',
       },
       keyframes: {
         fadeIn: {
@@ -48,19 +62,24 @@ const config: Config = {
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
         popIn: {
-          '0%': { opacity: '0', transform: 'translateY(-6px) scale(0.98)' },
-          '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
+          '0%': { opacity: '0', transform: 'scale(0.96) translateY(-4px)' },
+          '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+        },
+        materialize: {
+          '0%': { opacity: '0', transform: 'scale(0.96)' },
+          '100%': { opacity: '1', transform: 'scale(1)' },
         },
         checkPop: {
-          '0%': { transform: 'scale(0.4)', opacity: '0' },
-          '60%': { transform: 'scale(1.15)' },
+          '0%': { transform: 'scale(0.5)', opacity: '0' },
+          '70%': { transform: 'scale(1.12)' },
           '100%': { transform: 'scale(1)', opacity: '1' },
         },
       },
       animation: {
-        fadeIn: 'fadeIn 0.15s ease-out',
-        popIn: 'popIn 0.16s cubic-bezier(0.22, 0.61, 0.36, 1)',
-        checkPop: 'checkPop 0.2s cubic-bezier(0.22, 0.61, 0.36, 1)',
+        fadeIn: 'fadeIn 0.18s cubic-bezier(0.22, 1, 0.36, 1)',
+        popIn: 'popIn 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
+        materialize: 'materialize 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
+        checkPop: 'checkPop 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
       },
     },
   },

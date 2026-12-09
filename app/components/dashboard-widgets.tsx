@@ -50,27 +50,36 @@ export function TodayAppointmentsWidget({ todays, petName, ownerName }: Props) {
           title="Today's appointments"
           action={
             <div className="flex items-center gap-2">
-              {todays.length > 0 && <span className="text-[11px] text-ink/40">{todays.length} total</span>}
-              <Link href="/appointments" className="text-xs text-plum font-medium flex items-center gap-1 hover:underline">
-                Manage <ArrowRight className="w-3 h-3" />
+              {todays.length > 0 && <span className="tabular-nums text-[11px] text-ink/45">{todays.length} total</span>}
+              <Link href="/appointments" className="text-xs text-plum font-semibold flex items-center gap-1 hover:underline">
+                Open <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
           }
         />
-        <div className="space-y-2">
-          {todays.slice(0, 5).map((a) => (
-            <div key={a.id} className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-canvas transition-colors">
-              <span className="text-sm font-semibold text-ink w-14 shrink-0">{a.time}</span>
-              <div className="w-px h-10 bg-line" />
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-ink truncate">{petName(a.petId)} · {a.service}</div>
-                <div className="text-[11px] text-ink/50 truncate">{ownerName(a.ownerId)} · {a.vet}</div>
+        {todays.length === 0 ? (
+          <div className="rounded-2xl bg-canvas/80 border border-ink/[0.05] text-center py-8 text-xs text-ink/50">
+            No appointments scheduled today.
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-canvas/70 border border-ink/[0.05] divide-y divide-ink/[0.05] overflow-hidden">
+            {todays.slice(0, 5).map((a) => (
+              <div key={a.id} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-surface/80 transition-colors">
+                <span className="tabular-nums text-[12.5px] font-semibold text-ink w-11 shrink-0">{a.time}</span>
+                <div className={`w-[3px] h-8 rounded-full shrink-0 ${
+                  a.status === 'Completed' ? 'bg-[#34C759]' :
+                  a.status === 'In consultation' ? 'bg-[#FF3B30]' :
+                  a.status === 'Checked-in' ? 'bg-[#FF9500]' : 'bg-plum'
+                }`} />
+                <div className="flex-1 min-w-0">
+                  <div className="text-[13px] font-medium text-ink truncate">{petName(a.petId)} · {a.service}</div>
+                  <div className="text-[11px] text-ink/50 truncate">{ownerName(a.ownerId)} · {a.vet}</div>
+                </div>
+                <Badge status={a.status} />
               </div>
-              <Badge status={a.status} />
-            </div>
-          ))}
-          {todays.length === 0 && <div className="text-center py-6 text-sm text-ink/50">No appointments today.</div>}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </Card>
   );
@@ -85,28 +94,33 @@ export function WaitingQueueWidget({ todays, petName }: { todays: any[]; petName
           title="Waiting queue"
           action={
             <div className="flex items-center gap-2">
-              <span className="text-[11px] text-ink/40">{waiting.length} waiting</span>
-              <Link href="/appointments" className="text-xs text-plum font-medium flex items-center gap-1 hover:underline">
-                Manage <ArrowRight className="w-3 h-3" />
+              <span className="tabular-nums text-[11px] text-ink/45">{waiting.length} waiting</span>
+              <Link href="/appointments" className="text-xs text-plum font-semibold flex items-center gap-1 hover:underline">
+                Open <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
           }
         />
-        <div className="space-y-2">
-          {waiting.slice(0, 5).map((a, i) => (
-            <div key={a.id} className="flex items-center gap-3 px-3 py-2 rounded-xl bg-canvas">
-              <div className="w-7 h-7 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold shrink-0">
-                {i + 1}
+        {waiting.length === 0 ? (
+          <div className="rounded-2xl bg-canvas/80 border border-ink/[0.05] text-center py-8 text-xs text-ink/50">
+            Waiting queue is empty.
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-canvas/70 border border-ink/[0.05] divide-y divide-ink/[0.05] overflow-hidden">
+            {waiting.slice(0, 5).map((a, i) => (
+              <div key={a.id} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-surface/80 transition-colors">
+                <div className="tabular-nums w-6 h-6 rounded-full bg-[#FF9500]/15 text-[#CC7700] dark:text-[#FF9F0A] flex items-center justify-center text-[11px] font-bold shrink-0">
+                  {i + 1}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[13px] font-medium text-ink truncate">{petName(a.petId)} · {a.service}</div>
+                  <div className="text-[11px] text-ink/50">{a.time} · {a.vet}</div>
+                </div>
+                <Clock className="w-3.5 h-3.5 text-[#FF9500]" />
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-ink truncate">{petName(a.petId)} · {a.service}</div>
-                <div className="text-[11px] text-ink/50">{a.time} · {a.vet}</div>
-              </div>
-              <Clock className="w-3.5 h-3.5 text-amber-600" />
-            </div>
-          ))}
-          {waiting.length === 0 && <div className="text-center py-6 text-sm text-ink/50">Queue is empty.</div>}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </Card>
   );
@@ -120,26 +134,31 @@ export function LowStockWidget({ lowStock }: { lowStock: any[] }) {
           title="Low-stock medicines"
           action={
             <div className="flex items-center gap-2">
-              {lowStock.length > 0 && <span className="text-[11px] text-coral font-medium">{lowStock.length} items</span>}
-              <Link href="/pharmacy" className="text-xs text-plum font-medium flex items-center gap-1 hover:underline">
-                Manage <ArrowRight className="w-3 h-3" />
+              {lowStock.length > 0 && <span className="tabular-nums text-[11px] text-coral font-semibold">{lowStock.length} alerts</span>}
+              <Link href="/pharmacy" className="text-xs text-plum font-semibold flex items-center gap-1 hover:underline">
+                Open <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
           }
         />
-        <div className="space-y-2">
-          {lowStock.slice(0, 5).map((m) => (
-            <div key={m.id} className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-coral/20 bg-coral/5">
-              <Pill className="w-4 h-4 text-coral shrink-0" />
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-ink truncate">{m.name}</div>
-                <div className="text-[11px] text-ink/50">{m.stock} {m.unit} left · reorder at {m.reorderLevel}</div>
+        {lowStock.length === 0 ? (
+          <div className="rounded-2xl bg-canvas/80 border border-ink/[0.05] text-center py-8 text-xs text-ink/50">
+            All pharmacy items well stocked.
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-coral/[0.04] border border-coral/15 divide-y divide-coral/10 overflow-hidden">
+            {lowStock.slice(0, 5).map((m) => (
+              <div key={m.id} className="flex items-center gap-3 px-3.5 py-2.5">
+                <Pill className="w-4 h-4 text-coral shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <div className="text-[13px] font-medium text-ink truncate">{m.name}</div>
+                  <div className="text-[11px] text-ink/50">{m.stock} {m.unit} left · reorder at {m.reorderLevel}</div>
+                </div>
+                <span className="tabular-nums text-sm font-semibold text-coral">{m.stock}</span>
               </div>
-              <span className="text-sm font-semibold text-coral">{m.stock}</span>
-            </div>
-          ))}
-          {lowStock.length === 0 && <div className="text-center py-6 text-sm text-ink/50">All items well stocked.</div>}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </Card>
   );
@@ -151,25 +170,25 @@ export function RevenueSummaryWidget({ revenue, dailyIncome, monthlyIncome, outs
     <Card className="p-5">
       <SectionTitle title="Revenue summary" />
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-xl bg-lilac p-3.5">
+        <div className="rounded-2xl bg-plum/[0.07] border border-plum/10 p-3.5">
           <DollarSign className="w-4 h-4 text-plum mb-1.5" />
-          <div className="text-xl font-bold text-ink">{settings.currencySymbol}{dailyIncome.toLocaleString()}</div>
-          <div className="text-[11px] text-ink/50">Daily income</div>
+          <div className="tabular-nums text-[20px] font-semibold tracking-[-0.02em] text-ink">{settings.currencySymbol}{dailyIncome.toLocaleString()}</div>
+          <div className="text-[11px] text-ink/55">Daily income</div>
         </div>
-        <div className="rounded-xl bg-lilac p-3.5">
+        <div className="rounded-2xl bg-plum/[0.07] border border-plum/10 p-3.5">
           <TrendingUp className="w-4 h-4 text-plum mb-1.5" />
-          <div className="text-xl font-bold text-ink">{settings.currencySymbol}{monthlyIncome.toLocaleString()}</div>
-          <div className="text-[11px] text-ink/50">Monthly income</div>
+          <div className="tabular-nums text-[20px] font-semibold tracking-[-0.02em] text-ink">{settings.currencySymbol}{monthlyIncome.toLocaleString()}</div>
+          <div className="text-[11px] text-ink/55">Monthly income</div>
         </div>
-        <div className="rounded-xl bg-canvas p-3.5">
+        <div className="rounded-2xl bg-canvas/85 border border-ink/[0.06] p-3.5">
           <Receipt className="w-4 h-4 text-ink/50 mb-1.5" />
-          <div className="text-xl font-bold text-ink">{settings.currencySymbol}{revenue.toLocaleString()}</div>
-          <div className="text-[11px] text-ink/50">Total collected</div>
+          <div className="tabular-nums text-[20px] font-semibold tracking-[-0.02em] text-ink">{settings.currencySymbol}{revenue.toLocaleString()}</div>
+          <div className="text-[11px] text-ink/55">Total collected</div>
         </div>
-        <div className="rounded-xl bg-amber-50 p-3.5">
-          <Clock className="w-4 h-4 text-amber-600 mb-1.5" />
-          <div className="text-xl font-bold text-amber-700">{settings.currencySymbol}{outstanding.toLocaleString()}</div>
-          <div className="text-[11px] text-ink/50">Outstanding</div>
+        <div className="rounded-2xl bg-[#FF9500]/10 border border-[#FF9500]/20 p-3.5">
+          <Clock className="w-4 h-4 text-[#CC7700] dark:text-[#FF9F0A] mb-1.5" />
+          <div className="tabular-nums text-[20px] font-semibold tracking-[-0.02em] text-[#B25000] dark:text-[#FF9F0A]">{settings.currencySymbol}{outstanding.toLocaleString()}</div>
+          <div className="text-[11px] text-ink/55">Outstanding</div>
         </div>
       </div>
     </Card>
@@ -186,36 +205,42 @@ export function OutstandingInvoicesWidget({ overdue, pending, ownerName }: { ove
           title="Outstanding invoices"
           action={
             <div className="flex items-center gap-2">
-              {allOutstanding.length > 0 && <span className="text-[11px] text-amber-700 font-medium">{allOutstanding.length} open</span>}
-              <Link href="/billing" className="text-xs text-plum font-medium flex items-center gap-1 hover:underline">
-                Manage <ArrowRight className="w-3 h-3" />
+              {allOutstanding.length > 0 && <span className="tabular-nums text-[11px] text-[#CC7700] font-semibold">{allOutstanding.length} open</span>}
+              <Link href="/billing" className="text-xs text-plum font-semibold flex items-center gap-1 hover:underline">
+                Open <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
           }
         />
-        <div className="space-y-2">
-          {allOutstanding.slice(0, 5).map((i) => (
-            <div key={i.id} className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-line">
-              <Receipt className="w-4 h-4 text-ink/40 shrink-0" />
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-ink truncate">{i.number} · {ownerName(i.ownerId)}</div>
-                <div className="text-[11px] text-ink/50">{i.date}</div>
+        {allOutstanding.length === 0 ? (
+          <div className="rounded-2xl bg-canvas/80 border border-ink/[0.05] text-center py-8 text-xs text-ink/50">
+            All invoices settled.
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-canvas/70 border border-ink/[0.05] divide-y divide-ink/[0.05] overflow-hidden">
+            {allOutstanding.slice(0, 5).map((i) => (
+              <div key={i.id} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-surface/80 transition-colors">
+                <Receipt className="w-4 h-4 text-ink/40 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <div className="text-[13px] font-medium text-ink truncate">{i.number} · {ownerName(i.ownerId)}</div>
+                  <div className="text-[11px] text-ink/50">{i.date}</div>
+                </div>
+                <div className="text-right">
+                  <div className="tabular-nums text-[13px] font-semibold text-ink">{settings.currencySymbol}{invTotal(i).toFixed(0)}</div>
+                  <Badge status={i.status} />
+                </div>
               </div>
-              <div className="text-right">
-                <div className="text-sm font-semibold text-ink">{settings.currencySymbol}{invTotal(i).toFixed(0)}</div>
-                <Badge status={i.status} />
-              </div>
-            </div>
-          ))}
-          {allOutstanding.length === 0 && <div className="text-center py-6 text-sm text-ink/50">All invoices settled.</div>}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </Card>
   );
 }
 
 export function RevenueGraphWidget({ monthlyRevenue }: { monthlyRevenue: { month: string; revenue: number }[] }) {
-  return <AreaChartCard title="Revenue graph (monthly)" data={monthlyRevenue} dataKey="revenue" xKey="month" color="#4C1D95" height={240} />;
+  const { settings } = useSettings();
+  return <AreaChartCard title="Revenue graph (monthly)" data={monthlyRevenue} dataKey="revenue" xKey="month" color={settings.primaryColor || '#4C1D95'} height={240} />;
 }
 
 export function BIDashboardGrid({ db, todays, petName, ownerName }: Props) {

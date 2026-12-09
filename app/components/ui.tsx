@@ -1,16 +1,24 @@
-import { ReactNode } from 'react';
+'use client';
+
+import { ReactNode, useEffect, useId } from 'react';
 import { LucideIcon, X } from 'lucide-react';
+import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react';
 import {
   ResponsiveContainer, BarChart, Bar, LineChart, Line, AreaChart, Area,
   PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from 'recharts';
+import { APPLE_SPRINGS, projectVelocity, useAppleReducedMotion } from '../lib/apple-motion';
 
 /* ---------- Card ---------- */
 export function Card({
   children, className = '', hover,
 }: { children: ReactNode; className?: string; hover?: boolean }) {
   return (
-    <div className={`bg-white rounded-2xl border border-line shadow-soft ${hover ? 'hv-card hover:border-plum/25' : ''} ${className}`}>
+    <div
+      className={`bg-surface rounded-[20px] border border-ink/[0.07] dark:border-white/[0.09] shadow-soft ${
+        hover ? 'hv-card hover:border-ink/[0.14] dark:hover:border-white/[0.16]' : ''
+      } ${className}`}
+    >
       {children}
     </div>
   );
@@ -19,8 +27,8 @@ export function Card({
 /* ---------- SectionTitle ---------- */
 export function SectionTitle({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between mb-3">
-      <h2 className="text-sm font-semibold text-ink">{title}</h2>
+    <div className="flex items-center justify-between mb-3.5">
+      <h2 className="apple-heading text-[15px] font-semibold text-ink">{title}</h2>
       {action}
     </div>
   );
@@ -41,27 +49,23 @@ export function StatCard({
   tone?: 'plum' | 'coral' | 'amber' | 'sky';
 }) {
   const tones: Record<string, string> = {
-    plum: 'bg-lilac text-plum',
-    coral: 'bg-coral/15 text-coral',
-    amber: 'bg-amber-100 text-amber-600',
-    sky: 'bg-sky-100 text-sky-600',
-  };
-  const accent: Record<string, string> = {
-    plum: 'before:bg-plum',
-    coral: 'before:bg-coral',
-    amber: 'before:bg-amber-500',
-    sky: 'before:bg-sky-500',
+    plum: 'bg-plum/12 text-plum',
+    coral: 'bg-[#FF3B30]/12 text-[#FF3B30]',
+    amber: 'bg-[#FF9500]/14 text-[#CC7700] dark:text-[#FF9F0A]',
+    sky: 'bg-[#30B0C7]/14 text-[#1E8A9E] dark:text-[#40CBE0]',
   };
   return (
-    <div className={`hv-card group relative bg-white rounded-2xl border border-line shadow-soft p-4 mb-5 overflow-hidden hover:border-plum/25 before:absolute before:top-0 before:left-0 before:w-full before:h-[3px] ${accent[tone]}`}>
-      <div className="flex items-center gap-3">
-        <div className={`hv-tile w-10 h-10 rounded-xl flex items-center justify-center ${tones[tone]}`}>
+    <div className="hv-card group relative bg-surface rounded-[20px] border border-ink/[0.07] dark:border-white/[0.09] shadow-soft p-4 mb-5 overflow-hidden">
+      <div className="flex items-center gap-3.5">
+        <div className={`hv-tile w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 ${tones[tone]}`}>
           <Icon className="w-5 h-5" />
         </div>
         <div className="min-w-0">
-          <div className="text-[11px] uppercase tracking-wide text-ink/50 font-medium">{label}</div>
-          <div className="text-xl font-semibold text-ink leading-tight">{value}</div>
-          {sub && <div className="text-[11px] text-ink/50 truncate">{sub}</div>}
+          <div className="text-[11.5px] tracking-[0.01em] text-ink/50 font-medium truncate">{label}</div>
+          <div className="tabular-nums text-[22px] font-semibold tracking-[-0.02em] text-ink leading-tight mt-0.5">
+            {value}
+          </div>
+          {sub && <div className="text-[11px] text-ink/45 truncate mt-0.5">{sub}</div>}
         </div>
       </div>
     </div>
@@ -70,34 +74,34 @@ export function StatCard({
 
 /* ---------- Badge ---------- */
 const badgeTones: Record<string, string> = {
-  Scheduled: 'bg-sky-100 text-sky-700',
-  'Checked-in': 'bg-amber-100 text-amber-700',
-  'In consultation': 'bg-coral/15 text-coral',
-  Completed: 'bg-lilac text-plum',
-  Cancelled: 'bg-ink/10 text-ink/50',
-  Paid: 'bg-lilac text-plum',
-  Pending: 'bg-amber-100 text-amber-700',
-  Overdue: 'bg-coral/15 text-coral',
-  Refunded: 'bg-ink/10 text-ink/50',
-  Active: 'bg-lilac text-plum',
-  'On leave': 'bg-amber-100 text-amber-700',
-  Inactive: 'bg-ink/10 text-ink/50',
-  'In progress': 'bg-coral/15 text-coral',
-  'Checked-in boarding': 'bg-lilac text-plum',
-  BIO: 'bg-indigo-100 text-indigo-700',
-  CBC: 'bg-purple-100 text-purple-700',
-  OTHER: 'bg-teal-100 text-teal-700',
-  'CANINE FREE T4': 'bg-cyan-100 text-cyan-800',
-  'Canine Progesterone': 'bg-pink-100 text-pink-800',
-  'TROPONIN-I': 'bg-rose-100 text-rose-800',
-  'CANINE TSH': 'bg-teal-100 text-teal-800',
-  'CANINE TT4': 'bg-sky-100 text-sky-800',
+  Scheduled: 'bg-[#007AFF]/12 text-[#0066D6] dark:text-[#409CFF]',
+  'Checked-in': 'bg-[#FF9500]/14 text-[#B25000] dark:text-[#FF9F0A]',
+  'In consultation': 'bg-[#FF3B30]/12 text-[#D70015] dark:text-[#FF6961]',
+  Completed: 'bg-[#34C759]/14 text-[#1E7E34] dark:text-[#30D158]',
+  Cancelled: 'bg-ink/[0.07] text-ink/55',
+  Paid: 'bg-[#34C759]/14 text-[#1E7E34] dark:text-[#30D158]',
+  Pending: 'bg-[#FF9500]/14 text-[#B25000] dark:text-[#FF9F0A]',
+  Overdue: 'bg-[#FF3B30]/12 text-[#D70015] dark:text-[#FF6961]',
+  Refunded: 'bg-ink/[0.07] text-ink/55',
+  Active: 'bg-[#34C759]/14 text-[#1E7E34] dark:text-[#30D158]',
+  'On leave': 'bg-[#FF9500]/14 text-[#B25000] dark:text-[#FF9F0A]',
+  Inactive: 'bg-ink/[0.07] text-ink/55',
+  'In progress': 'bg-[#FF3B30]/12 text-[#D70015] dark:text-[#FF6961]',
+  'Checked-in boarding': 'bg-plum/12 text-plum',
+  BIO: 'bg-[#5856D6]/12 text-[#5856D6] dark:text-[#7D7AFF]',
+  CBC: 'bg-[#AF52DE]/12 text-[#9333EA] dark:text-[#BF5AF2]',
+  OTHER: 'bg-[#30B0C7]/14 text-[#1E8A9E] dark:text-[#40CBE0]',
+  'CANINE FREE T4': 'bg-[#30B0C7]/14 text-[#1E8A9E]',
+  'Canine Progesterone': 'bg-[#FF2D55]/12 text-[#D70040]',
+  'TROPONIN-I': 'bg-[#FF3B30]/12 text-[#D70015]',
+  'CANINE TSH': 'bg-[#34C759]/14 text-[#1E7E34]',
+  'CANINE TT4': 'bg-[#007AFF]/12 text-[#0066D6]',
 };
 
 export function Badge({ status }: { status: string }) {
-  const cls = badgeTones[status] ?? 'bg-ink/10 text-ink/60';
+  const cls = badgeTones[status] ?? 'bg-ink/[0.07] text-ink/65';
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${cls}`}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-[0.005em] ${cls}`}>
       {status}
     </span>
   );
@@ -106,20 +110,18 @@ export function Badge({ status }: { status: string }) {
 /* ---------- EmptyState ---------- */
 export function EmptyState({ icon: Icon, title, hint, action }: { icon: LucideIcon; title: string; hint?: string; action?: ReactNode }) {
   return (
-    <div className="group flex flex-col items-center justify-center py-12 text-center">
-      <div className="hv-tile w-12 h-12 rounded-2xl bg-lilac text-plum flex items-center justify-center mb-3">
+    <div className="group flex flex-col items-center justify-center py-14 text-center">
+      <div className="hv-tile w-12 h-12 rounded-2xl bg-ink/[0.05] dark:bg-white/[0.08] text-plum flex items-center justify-center mb-3.5">
         <Icon className="w-6 h-6" />
       </div>
-      <p className="text-sm font-medium text-ink">{title}</p>
-      {hint && <p className="text-xs text-ink/50 mt-1 max-w-xs">{hint}</p>}
+      <p className="text-[14px] font-semibold tracking-[-0.01em] text-ink">{title}</p>
+      {hint && <p className="text-xs text-ink/50 mt-1 max-w-xs leading-relaxed">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
-/* ---------- Button ----------
-   Hover: lifts 2px, shadow grows; any child marked `.hv-slide`
-   (e.g. a trailing arrow) slides 3px right. See globals.css. */
+/* ---------- Button ---------- */
 export function Button({
   children,
   onClick,
@@ -144,20 +146,24 @@ export function Button({
   className?: string;
 }) {
   const variants = {
-    primary: 'bg-plum text-white hover:bg-grape shadow-sm hover:shadow-lift',
+    primary: 'bg-plum text-white hover:bg-grape shadow-apple-sm hover:shadow-lift',
     soft: 'bg-lilac text-plum hover:bg-plum hover:text-white',
-    ghost: 'text-ink/70 hover:bg-lilac hover:text-plum',
-    outline: 'border border-line text-ink bg-white hover:border-plum hover:text-plum hover:shadow-lift-sm',
-    danger: 'bg-coral/15 text-coral hover:bg-coral hover:text-white hover:shadow-lift-sm',
+    ghost: 'text-ink/75 hover:bg-ink/[0.06] dark:hover:bg-white/[0.08] hover:text-ink',
+    outline: 'border border-ink/[0.12] dark:border-white/[0.15] text-ink bg-surface hover:bg-ink/[0.03] shadow-apple-sm',
+    danger: 'bg-[#FF3B30]/12 text-[#D70015] dark:text-[#FF6961] hover:bg-[#FF3B30] hover:text-white',
   };
-  const sizes = { sm: 'h-8 px-3 text-xs', md: 'h-9 px-4 text-sm', lg: 'h-11 px-6 text-sm' };
+  const sizes = {
+    sm: 'h-8 px-3.5 text-xs rounded-[10px]',
+    md: 'h-9 px-4 text-[13px] rounded-[11px]',
+    lg: 'h-11 px-6 text-[14px] rounded-[13px]',
+  };
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`hv-lift inline-flex items-center justify-center gap-1.5 rounded-lg font-medium outline-none focus-visible:ring-4 focus-visible:ring-lilac
-        ${disabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}
+      className={`hv-lift inline-flex items-center justify-center gap-1.5 font-medium outline-none focus-visible:ring-4 focus-visible:ring-plum/20
+        ${disabled ? 'opacity-45 cursor-not-allowed pointer-events-none' : ''}
         ${variants[variant]} ${sizes[size]} ${full ? 'w-full' : ''} ${className}`}
     >
       {Icon && <Icon className="w-4 h-4 shrink-0" />}
@@ -186,10 +192,10 @@ export function IconButton({
   className?: string;
 }) {
   const variants = {
-    ghost: 'text-ink/50 hover:bg-lilac hover:text-plum',
+    ghost: 'text-ink/55 hover:bg-ink/[0.06] dark:hover:bg-white/[0.08] hover:text-ink',
     soft: 'bg-lilac text-plum hover:bg-plum hover:text-white',
-    outline: 'border border-line text-ink/60 bg-white hover:border-plum hover:text-plum',
-    danger: 'text-ink/50 hover:bg-coral/15 hover:text-coral',
+    outline: 'border border-ink/[0.12] dark:border-white/[0.14] text-ink/70 bg-surface hover:border-ink/25 hover:text-ink',
+    danger: 'text-ink/55 hover:bg-[#FF3B30]/12 hover:text-[#FF3B30]',
   };
   const sizes = { sm: 'w-7 h-7', md: 'w-9 h-9' };
   const icons = { sm: 'w-3.5 h-3.5', md: 'w-4 h-4' };
@@ -200,7 +206,7 @@ export function IconButton({
       disabled={disabled}
       title={label}
       aria-label={label}
-      className={`hv-icon inline-flex items-center justify-center rounded-lg outline-none focus-visible:ring-4 focus-visible:ring-lilac
+      className={`hv-icon inline-flex items-center justify-center rounded-full outline-none focus-visible:ring-4 focus-visible:ring-plum/20
         ${disabled ? 'opacity-40 cursor-not-allowed pointer-events-none' : ''}
         ${variants[variant]} ${sizes[size]} ${className}`}
     >
@@ -209,10 +215,7 @@ export function IconButton({
   );
 }
 
-
-/* ---------- Tabs ----------
-   Pill-style tab bar used across every admin section. Active pill is
-   solid plum; inactive pills are outlined and lift on hover. */
+/* ---------- Tabs (Apple floating pill bar with spring-gliding indicator) ---------- */
 export function Tabs<T extends string>({
   tabs,
   value,
@@ -226,12 +229,14 @@ export function Tabs<T extends string>({
   size?: 'sm' | 'md';
   className?: string;
 }) {
-  const pad = size === 'sm' ? 'px-3 py-1.5 text-xs gap-1' : 'px-4 py-2 text-sm gap-1.5';
+  const scopeId = useId();
+  const reduced = useAppleReducedMotion();
+  const pad = size === 'sm' ? 'px-3 py-1.5 text-xs gap-1.5' : 'px-3.5 py-2 text-[13px] gap-1.5';
   const ico = size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4';
   return (
     <div
       role="tablist"
-      className={`flex gap-1.5 overflow-x-auto pb-1.5 -mx-1 px-1 [scrollbar-width:thin] ${className}`}
+      className={`inline-flex max-w-full gap-1 overflow-x-auto p-1 rounded-[14px] bg-ink/[0.055] dark:bg-white/[0.07] border border-ink/[0.05] dark:border-white/[0.06] [scrollbar-width:thin] ${className}`}
     >
       {tabs.map((t) => {
         const active = t.key === value;
@@ -242,21 +247,30 @@ export function Tabs<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(t.key)}
-            className={`hv-lift inline-flex items-center shrink-0 rounded-xl font-medium whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-lilac ${pad}
+            className={`relative inline-flex items-center shrink-0 rounded-[10px] font-medium whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-plum/20 transition-colors duration-150 active:scale-[0.98] ${pad}
               ${active
-                ? 'bg-plum text-white shadow-lift-sm'
-                : 'bg-white text-ink/60 border border-line hover:border-plum/40 hover:bg-lilac/40 hover:text-plum'}`}
+                ? 'text-ink font-semibold'
+                : 'text-ink/60 hover:text-ink'}`}
           >
-            {t.icon && <t.icon className={`${ico} shrink-0`} />}
-            {t.label}
-            {t.count !== undefined && (
-              <span
-                className={`ml-0.5 min-w-[18px] px-1 rounded-full text-[10px] font-semibold tabular-nums leading-[18px]
-                  ${active ? 'bg-white/20 text-white' : 'bg-lilac text-plum'}`}
-              >
-                {t.count}
-              </span>
+            {active && (
+              <motion.span
+                layoutId={reduced ? undefined : `tabs-pill-${scopeId}`}
+                transition={APPLE_SPRINGS.snappy}
+                className="absolute inset-0 rounded-[10px] bg-surface shadow-apple-sm border border-ink/[0.04] dark:border-white/[0.08]"
+              />
             )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              {t.icon && <t.icon className={`${ico} shrink-0 ${active ? 'text-plum' : 'text-ink/50'}`} />}
+              {t.label}
+              {t.count !== undefined && (
+                <span
+                  className={`tabular-nums ml-0.5 min-w-[18px] px-1.5 rounded-full text-[10.5px] font-semibold leading-[18px]
+                    ${active ? 'bg-lilac text-plum' : 'bg-ink/[0.07] text-ink/60'}`}
+                >
+                  {t.count}
+                </span>
+              )}
+            </span>
           </button>
         );
       })}
@@ -264,7 +278,7 @@ export function Tabs<T extends string>({
   );
 }
 
-/* ---------- Modal ---------- */
+/* ---------- Modal (Apple Sheet with translucent backdrop + 1:1 grab-handle dismiss) ---------- */
 export function Modal({
   open,
   onClose,
@@ -278,27 +292,82 @@ export function Modal({
   children: ReactNode;
   wide?: boolean;
 }) {
-  if (!open) return null;
+  const reduced = useAppleReducedMotion();
+  const dragControls = useDragControls();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  const onSheetDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    const projectedY = info.offset.y + projectVelocity(info.velocity.y, 0.992);
+    if (projectedY > 120 || info.offset.y > 140) {
+      onClose();
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto">
-      <div className="fixed inset-0 bg-ink/40 backdrop-blur-sm" onClick={onClose} />
-      <div className={`relative w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} mt-10 mb-10 bg-white rounded-2xl shadow-soft border border-line animate-popIn`}>
-        <div className="flex items-center justify-between px-5 h-14 border-b border-line">
-          <h3 className="text-sm font-semibold text-ink">{title}</h3>
-          <button onClick={onClose} aria-label="Close" className="hv-icon w-7 h-7 rounded-lg flex items-center justify-center text-ink/40 hover:text-coral hover:bg-coral/10">
-            <X className="w-4 h-4" />
-          </button>
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-start justify-center sm:p-4 overflow-y-auto">
+          <motion.div
+            key="modal-scrim"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={reduced ? APPLE_SPRINGS.reduced : { duration: 0.2, ease: 'easeOut' }}
+            className="fixed inset-0 bg-black/35 backdrop-blur-[6px]"
+            onClick={onClose}
+          />
+          <motion.div
+            key="modal-surface"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 18 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 14 }}
+            transition={reduced ? APPLE_SPRINGS.reduced : APPLE_SPRINGS.sheet}
+            drag={reduced ? false : 'y'}
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 480 }}
+            dragElastic={{ top: 0.08, bottom: 0.4 }}
+            onDragEnd={onSheetDragEnd}
+            className={`relative w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} sm:mt-10 sm:mb-10 max-h-[92vh] flex flex-col bg-surface rounded-t-[26px] sm:rounded-[22px] shadow-apple-sheet border border-ink/[0.08] dark:border-white/[0.12] overflow-hidden`}
+          >
+            {/* Mobile iOS grabber handle + draggable sheet header */}
+            <div
+              onPointerDown={(e) => dragControls.start(e)}
+              className="shrink-0 border-b border-ink/[0.06] dark:border-white/[0.08] bg-surface/85 backdrop-blur-xl cursor-grab active:cursor-grabbing select-none"
+            >
+              <div className="pt-2 pb-0.5 flex justify-center sm:hidden">
+                <span className="w-9 h-1 rounded-full bg-ink/20 dark:bg-white/25" />
+              </div>
+              <div className="flex items-center justify-between px-5 h-12 sm:h-14">
+                <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</h3>
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={onClose}
+                  aria-label="Close"
+                  className="hv-icon w-7 h-7 rounded-full bg-ink/[0.06] dark:bg-white/[0.09] flex items-center justify-center text-ink/55 hover:text-ink hover:bg-ink/[0.12]"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="p-5 overflow-y-auto">{children}</div>
+          </motion.div>
         </div>
-        <div className="p-5">{children}</div>
-      </div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 }
 
-/* ---------- Form controls ----------
-   All inputs live in ./form.tsx (fully custom: no native dropdowns,
-   no native date picker, custom radio/checkbox/switch). Re-exported
-   here so existing `from '../components/ui'` imports keep working. */
+/* ---------- Form controls ---------- */
 export {
   Field, Input, SearchInput, Textarea, Select, DatePicker, DateInput, TimeInput,
   NumberInput, ColorInput, ImagePicker, Checkbox, Radio, RadioGroup, Switch,
@@ -306,12 +375,14 @@ export {
 } from './form';
 
 /* ---------- Chart Components ---------- */
-const CHART_COLORS = ['#4C1D95', '#7C3AED', '#A78BFA', '#f17f65', '#f59e0b', '#0ea5e9', '#ec4899'];
+const CHART_COLORS = ['#4C1D95', '#7C3AED', '#34C759', '#FF9500', '#FF3B30', '#30B0C7', '#AF52DE'];
 
 const tooltipStyle = {
-  borderRadius: '12px',
-  border: '1px solid #E8E3F3',
-  boxShadow: '0 8px 24px rgba(26,13,46,0.10)',
+  borderRadius: '14px',
+  border: '1px solid rgba(0,0,0,0.08)',
+  backgroundColor: 'rgba(255,255,255,0.92)',
+  backdropFilter: 'blur(16px)',
+  boxShadow: '0 12px 32px -6px rgba(0,0,0,0.14)',
   fontSize: '12px',
   padding: '8px 12px',
 } as const;
@@ -338,11 +409,11 @@ export function BarChartCard({
       <SectionTitle title={title} action={action} />
       <ResponsiveContainer width="100%" height={height}>
         <BarChart data={data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E8E3F3" vertical={false} />
-          <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: '#6E6484' }} axisLine={false} tickLine={false} />
-          <YAxis tick={{ fontSize: 11, fill: '#6E6484' }} axisLine={false} tickLine={false} />
-          <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'rgba(237,233,254,0.55)' }} />
-          <Bar dataKey={dataKey} fill={color} radius={[6, 6, 0, 0]} maxBarSize={48} />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(134,134,139,0.18)" vertical={false} />
+          <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: '#86868B' }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fontSize: 11, fill: '#86868B' }} axisLine={false} tickLine={false} />
+          <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'rgba(76,29,149,0.08)' }} />
+          <Bar dataKey={dataKey} fill={color} radius={[7, 7, 0, 0]} maxBarSize={44} />
         </BarChart>
       </ResponsiveContainer>
     </Card>
@@ -371,17 +442,17 @@ export function LineChartCard({
       <SectionTitle title={title} action={action} />
       <ResponsiveContainer width="100%" height={height}>
         <LineChart data={data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E8E3F3" vertical={false} />
-          <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: '#6E6484' }} axisLine={false} tickLine={false} />
-          <YAxis tick={{ fontSize: 11, fill: '#6E6484' }} axisLine={false} tickLine={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(134,134,139,0.18)" vertical={false} />
+          <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: '#86868B' }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fontSize: 11, fill: '#86868B' }} axisLine={false} tickLine={false} />
           <Tooltip contentStyle={tooltipStyle} />
           <Line
             type="monotone"
             dataKey={dataKey}
             stroke={color}
             strokeWidth={2.5}
-            dot={{ fill: color, r: 4 }}
-            activeDot={{ r: 6 }}
+            dot={{ fill: color, r: 3.5 }}
+            activeDot={{ r: 5.5 }}
           />
         </LineChart>
       </ResponsiveContainer>
@@ -414,13 +485,13 @@ export function AreaChartCard({
         <AreaChart data={data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity={0.25} />
-              <stop offset="100%" stopColor={color} stopOpacity={0.02} />
+              <stop offset="0%" stopColor={color} stopOpacity={0.22} />
+              <stop offset="100%" stopColor={color} stopOpacity={0.01} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E8E3F3" vertical={false} />
-          <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: '#6E6484' }} axisLine={false} tickLine={false} />
-          <YAxis tick={{ fontSize: 11, fill: '#6E6484' }} axisLine={false} tickLine={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(134,134,139,0.18)" vertical={false} />
+          <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: '#86868B' }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fontSize: 11, fill: '#86868B' }} axisLine={false} tickLine={false} />
           <Tooltip contentStyle={tooltipStyle} />
           <Area
             type="monotone"
@@ -428,8 +499,8 @@ export function AreaChartCard({
             stroke={color}
             strokeWidth={2.5}
             fill={`url(#${gradId})`}
-            dot={{ fill: color, r: 4 }}
-            activeDot={{ r: 6 }}
+            dot={{ fill: color, r: 3.5 }}
+            activeDot={{ r: 5.5 }}
           />
         </AreaChart>
       </ResponsiveContainer>
@@ -457,8 +528,8 @@ export function DonutChartCard({
             data={data}
             cx="50%"
             cy="50%"
-            innerRadius={55}
-            outerRadius={85}
+            innerRadius={56}
+            outerRadius={84}
             paddingAngle={3}
             dataKey="value"
           >

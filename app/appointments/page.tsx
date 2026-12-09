@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import WhatsAppReminders from '../components/whatsapp-reminders';
 import Shell from '../components/Shell';
-import { Card, Badge, Button, EmptyState, Modal, Field, Checkbox, Select, DateInput, TimeInput, NumberInput } from '../components/ui';
+import { Card, Badge, Button, EmptyState, Modal, Field, Checkbox, Select, DateInput, TimeInput, NumberInput, Tabs, SegmentedControl } from '../components/ui';
 import { useDB, Appointment, newId, today } from '../lib/store';
 import { useAuth } from '../lib/auth';
 import { useFeatures } from '../lib/features';
@@ -270,64 +270,46 @@ export default function AppointmentsPage() {
 
   return (
     <Shell title="Appointments" subtitle="Scheduling, queue management, and calendar">
-      {/* Tab bar */}
-      <div className="flex items-center gap-1 p-1 rounded-lg bg-white border border-line max-w-full overflow-x-auto [scrollbar-width:none] shrink-0 mb-5">
-        {([
-          { id: 'calendar' as TabId, label: 'Calendar', icon: CalendarDays },
-          { id: 'queue' as TabId, label: 'Queue & Tokens', icon: ListOrdered },
-          { id: 'waitlist' as TabId, label: 'Waitlist & Follow-ups', icon: Users },
-          ...(features.whatsapp ? [{ id: 'whatsapp' as TabId, label: 'WhatsApp', icon: MessageCircle }] : []),
-        ]).map((tb) => (
-          <button
-            key={tb.id}
-            onClick={() => setTab(tb.id)}
-            className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs font-medium shrink-0 whitespace-nowrap transition-colors ${
-              tab === tb.id ? 'bg-lilac text-plum' : 'text-ink/60 hover:bg-canvas'
-            }`}
-          >
-            <tb.icon className="w-3.5 h-3.5" /> {tb.label}
-            {tb.id === 'queue' && todayQueue.length > 0 && (
-              <span className="ml-0.5 text-[10px] bg-plum text-white rounded-full px-1.5 py-0.5 font-semibold">{todayQueue.length}</span>
-            )}
-            {tb.id === 'waitlist' && (waitlist.length + followUps.length) > 0 && (
-              <span className="ml-0.5 text-[10px] bg-coral text-white rounded-full px-1.5 py-0.5 font-semibold">{waitlist.length + followUps.length}</span>
-            )}
-          </button>
-        ))}
-      </div>
+      {/* Apple Floating Pill Tabs */}
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { key: 'calendar' as TabId, label: 'Calendar', icon: CalendarDays },
+          { key: 'queue' as TabId, label: 'Queue & Tokens', icon: ListOrdered, count: todayQueue.length > 0 ? todayQueue.length : undefined },
+          { key: 'waitlist' as TabId, label: 'Waitlist & Follow-ups', icon: Users, count: (waitlist.length + followUps.length) > 0 ? waitlist.length + followUps.length : undefined },
+          ...(features.whatsapp ? [{ key: 'whatsapp' as TabId, label: 'WhatsApp', icon: MessageCircle }] : []),
+        ]}
+      />
 
       {/* Calendar tab */}
       {features.whatsapp && tab === 'whatsapp' && <WhatsAppReminders />}
       {tab === 'calendar' && (
         <>
-          {/* View controls */}
+          {/* Apple Calendar-style toolbar */}
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 mb-5">
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-white border border-line max-w-full overflow-x-auto [scrollbar-width:none] shrink-0">
-              {(['day', 'week', 'month'] as ViewMode[]).map((vm) => (
-                <button
-                  key={vm}
-                  onClick={() => setViewMode(vm)}
-                  className={`px-3 h-8 rounded-md text-xs font-medium capitalize shrink-0 transition-colors ${
-                    viewMode === vm ? 'bg-lilac text-plum' : 'text-ink/60 hover:bg-canvas'
-                  }`}
-                >
-                  {vm}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center justify-between sm:justify-start gap-2 px-3 h-10 rounded-lg bg-white border border-line">
-              <button onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'day' ? -1 : viewMode === 'week' ? -7 : -30))} className="text-ink/50 hover:text-ink">
+            <SegmentedControl
+              value={viewMode}
+              onChange={(v) => setViewMode(v as ViewMode)}
+              options={[
+                { value: 'day', label: 'Day' },
+                { value: 'week', label: 'Week' },
+                { value: 'month', label: 'Month' },
+              ]}
+            />
+            <div className="flex items-center justify-between sm:justify-start gap-2 px-3 h-9 rounded-full bg-surface border border-ink/[0.08] shadow-apple-sm">
+              <button onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'day' ? -1 : viewMode === 'week' ? -7 : -30))} className="hv-icon w-6 h-6 rounded-full hover:bg-ink/[0.06] flex items-center justify-center text-ink/55 hover:text-ink">
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-sm font-medium text-ink min-w-[140px] text-center">
+              <span className="tabular-nums text-[13px] font-semibold text-ink min-w-[140px] text-center">
                 {viewMode === 'day' && new Date(currentDate).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
                 {viewMode === 'week' && `${fmtDate(startOfWeek(currentDate))} — ${fmtDate(addDays(startOfWeek(currentDate), 6))}`}
                 {viewMode === 'month' && `${monthNames[currentDate.getMonth()]} ${currentDate.getFullYear()}`}
               </span>
-              <button onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'day' ? 1 : viewMode === 'week' ? 7 : 30))} className="text-ink/50 hover:text-ink">
+              <button onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'day' ? 1 : viewMode === 'week' ? 7 : 30))} className="hv-icon w-6 h-6 rounded-full hover:bg-ink/[0.06] flex items-center justify-center text-ink/55 hover:text-ink">
                 <ChevronRight className="w-4 h-4" />
               </button>
-              <button onClick={() => setCurrentDate(new Date())} className="ml-1 text-[11px] text-plum font-medium hover:underline">Today</button>
+              <button onClick={() => setCurrentDate(new Date())} className="ml-1 px-2 py-0.5 rounded-full bg-lilac text-[11px] text-plum font-semibold hover:bg-plum hover:text-white transition-colors">Today</button>
             </div>
             <div className="flex-1 hidden sm:block" />
             <div className="flex items-center gap-2 flex-wrap">

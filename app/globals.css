@@ -8,29 +8,55 @@
   --c-grape: 59 7 100;
   --c-iris: 124 58 237;
   --c-lilac: 237 233 254;
-  --c-ink: 26 13 46;
-  --c-canvas: 250 249 253;
-  --c-line: 232 227 243;
+  --c-ink: 29 29 31;
+  --c-canvas: 245 245 247;
+  --c-line: 229 229 234;
   --c-surface: 255 255 255;
   --app-font-size: 16px;
 }
 
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html {
   background: rgb(var(--c-canvas));
   font-size: var(--app-font-size);
+  scroll-behavior: smooth;
+  text-rendering: optimizeLegibility;
 }
 
 body {
   margin: 0;
   background: rgb(var(--c-canvas));
   color: rgb(var(--c-ink));
-  font-family: var(--font-plus-jakarta), sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', var(--font-plus-jakarta), system-ui, sans-serif;
   font-size: 1rem;
+  line-height: 1.5;
+  letter-spacing: 0;
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+h1, .apple-title {
+  letter-spacing: -0.022em;
+  line-height: 1.15;
+}
+
+h2, .apple-heading {
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+h3 {
+  letter-spacing: -0.01em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 button,
@@ -71,13 +97,9 @@ button {
   background: rgb(var(--c-iris) / 0.35);
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -85,85 +107,147 @@ html {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d6cdeb;
+  background: rgb(var(--c-ink) / 0.16);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #b9a9dd;
+  background: rgb(var(--c-ink) / 0.3);
   background-clip: content-box;
 }
 
+/* ---------- Apple Vibrancy & Translucent Materials ---------- */
+.apple-glass {
+  background: rgb(var(--c-surface) / 0.74);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 1px 0 rgb(var(--c-ink) / 0.06);
+}
+
+[data-theme='dark'] .apple-glass {
+  background: rgb(var(--c-surface) / 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.apple-sidebar-glass {
+  background: rgb(var(--c-surface) / 0.84);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+}
+
+[data-theme='dark'] .apple-sidebar-glass {
+  background: rgb(28 28 30 / 0.84);
+}
+
+.apple-popover {
+  background: rgb(var(--c-surface) / 0.88);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgb(var(--c-ink) / 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 18px 42px -10px rgba(0, 0, 0, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme='dark'] .apple-popover {
+  background: rgb(38 38 41 / 0.88);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 20px 48px -8px rgba(0, 0, 0, 0.55);
+}
+
+.apple-scroll-edge-mask {
+  mask-image: linear-gradient(to bottom, black 82%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 82%, transparent 100%);
+}
+
+/* ---------- Instant Pointer-Down Feedback (§1 Kill Latency) ---------- */
 .hv-lift {
-  transition: transform 200ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    box-shadow 200ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    background-color 200ms ease-out,
-    border-color 200ms ease-out,
-    color 200ms ease-out;
-  will-change: transform;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms ease-out,
+    border-color 140ms ease-out,
+    color 140ms ease-out,
+    opacity 120ms ease-out;
+  touch-action: manipulation;
 }
 
 .hv-lift:hover {
-  transform: translateY(-2px);
+  transform: translateY(-0.5px);
 }
 
 .hv-lift:active {
-  transform: translateY(0) scale(0.985);
-  transition-duration: 80ms;
+  transform: scale(0.97);
+  transition-duration: 60ms;
 }
 
 .hv-lift .hv-slide,
 .hv-slide-parent .hv-slide {
-  transition: transform 200ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .hv-lift:hover .hv-slide,
 .hv-slide-parent:hover .hv-slide {
-  transform: translateX(3px);
+  transform: translateX(2.5px);
 }
 
 .hv-lift:hover .hv-slide-back,
 .hv-slide-parent:hover .hv-slide-back {
-  transform: translateX(-3px);
+  transform: translateX(-2.5px);
 }
 
 .hv-slide-back {
-  transition: transform 200ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .hv-icon {
-  transition: transform 200ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    background-color 200ms ease-out, color 200ms ease-out;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms ease-out, color 140ms ease-out;
+  touch-action: manipulation;
 }
 
 .hv-icon:hover {
-  transform: scale(1.1);
+  transform: scale(1.06);
 }
 
 .hv-icon:active {
-  transform: scale(0.96);
-  transition-duration: 80ms;
+  transform: scale(0.93);
+  transition-duration: 60ms;
 }
 
 .hv-tile {
-  transition: transform 220ms cubic-bezier(0.22, 0.61, 0.36, 1), background-color 220ms ease-out, color 220ms ease-out;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease-out, color 180ms ease-out;
 }
 
 .group:hover .hv-tile {
-  transform: scale(1.1) rotate(-3deg);
+  transform: scale(1.06);
 }
 
 .hv-card {
-  transition: transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    box-shadow 240ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    border-color 240ms ease-out;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease-out;
 }
 
 .hv-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 18px 40px -12px rgb(var(--c-plum) / 0.22);
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.04),
+    0 16px 36px -12px rgba(0, 0, 0, 0.10);
+}
+
+[data-theme='dark'] .hv-card:hover {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.3),
+    0 18px 38px -10px rgba(0, 0, 0, 0.55);
 }
 
 .hv-underline {
@@ -176,21 +260,29 @@ html {
   left: 0;
   bottom: -3px;
   width: 100%;
-  height: 2px;
+  height: 1.5px;
   background: currentColor;
   border-radius: 2px;
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .hv-underline:hover::after {
   transform: scaleX(1);
 }
 
+/* ---------- Reduced Motion, Transparency & Contrast (§14) ---------- */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 
   .hv-lift,
@@ -200,11 +292,14 @@ html {
   .hv-slide,
   .hv-slide-back,
   .hv-underline::after {
-    transition-duration: 1ms !important;
+    transition-property: opacity, background-color, color, border-color !important;
+    transition-duration: 160ms !important;
   }
 
   .hv-lift:hover,
+  .hv-lift:active,
   .hv-icon:hover,
+  .hv-icon:active,
   .hv-card:hover,
   .group:hover .hv-tile {
     transform: none !important;
@@ -214,6 +309,52 @@ html {
   .hv-slide-parent:hover .hv-slide {
     transform: none !important;
   }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .apple-glass,
+  .apple-sidebar-glass,
+  .apple-popover {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgb(var(--c-surface)) !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .apple-glass,
+  .apple-sidebar-glass,
+  .apple-popover {
+    background: rgb(var(--c-surface)) !important;
+    border-color: rgb(var(--c-ink) / 0.3) !important;
+  }
+}
+
+/* ---------- macOS Finder / Apple Health Table & Inset Row System ---------- */
+main table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+main table thead th {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgb(var(--c-ink) / 0.5);
+  background: rgb(var(--c-canvas) / 0.85);
+}
+
+main table tbody tr {
+  transition: background-color 140ms ease-out;
+}
+
+main table tbody tr:hover {
+  background: rgb(var(--c-ink) / 0.025);
+}
+
+[data-theme='dark'] main table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.035);
 }
 
 input[type='date']::-webkit-calendar-picker-indicator,

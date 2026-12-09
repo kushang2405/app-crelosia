@@ -191,21 +191,21 @@ type ThemeDef = {
 const THEME_DEFS: Record<string, ThemeDef> = {
   light: {
     usePrimary: true,
-    neutrals: { ink: [26, 13, 46], canvas: [250, 249, 253], line: [232, 227, 243], surface: [255, 255, 255] },
+    neutrals: { ink: [29, 29, 31], canvas: [245, 245, 247], line: [229, 229, 234], surface: [255, 255, 255] },
   },
   dark: {
     usePrimary: true,
-    neutrals: { ink: [237, 233, 254], canvas: [20, 12, 33], line: [54, 38, 82], surface: [30, 20, 48] },
+    neutrals: { ink: [245, 245, 247], canvas: [0, 0, 0], line: [56, 56, 58], surface: [28, 28, 30] },
   },
   plum: {
     usePrimary: false,
     brand: { plum: [76, 29, 149], grape: [59, 7, 100], iris: [124, 58, 237], lilac: [237, 233, 254] },
-    neutrals: { ink: [26, 13, 46], canvas: [250, 249, 253], line: [232, 227, 243], surface: [255, 255, 255] },
+    neutrals: { ink: [29, 29, 31], canvas: [245, 245, 247], line: [229, 229, 234], surface: [255, 255, 255] },
   },
   coral: {
     usePrimary: false,
-    brand: { plum: [241, 127, 101], grape: [180, 83, 62], iris: [251, 146, 121], lilac: [255, 237, 230] },
-    neutrals: { ink: [42, 24, 20], canvas: [253, 250, 248], line: [245, 229, 222], surface: [255, 255, 255] },
+    brand: { plum: [225, 91, 65], grape: [180, 57, 36], iris: [241, 127, 101], lilac: [255, 237, 232] },
+    neutrals: { ink: [29, 29, 31], canvas: [245, 245, 247], line: [229, 229, 234], surface: [255, 255, 255] },
   },
 };
 
@@ -222,7 +222,7 @@ export function themeVarsFor(primary: string, theme: string): ThemeVars {
     const dark = theme === 'dark';
     const accent = dark ? liftForDark(base) : base;
     vars['--c-plum'] = rgbVar(accent);
-    vars['--c-grape'] = rgbVar(shift(accent, dark ? 0.16 : -0.38));
+    vars['--c-grape'] = rgbVar(shift(accent, dark ? 0.16 : -0.32));
     vars['--c-iris'] = rgbVar(shift(accent, 0.26));
     vars['--c-lilac'] = rgbVar(shift(accent, dark ? -0.78 : 0.88));
   } else if (def.brand) {

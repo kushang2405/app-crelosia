@@ -82,22 +82,22 @@ var th=s.theme||'light';
 if(th==='auto')th=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
 var d=document.documentElement,dark=th==='dark';
 if(th==='plum'){
-d.style.setProperty('--c-plum','109 40 217');d.style.setProperty('--c-grape','76 29 149');d.style.setProperty('--c-iris','139 92 246');d.style.setProperty('--c-lilac','237 233 254');
-d.style.setProperty('--c-ink','46 16 101');d.style.setProperty('--c-canvas','247 245 255');d.style.setProperty('--c-line','221 214 254');d.style.setProperty('--c-surface','255 255 255');
+d.style.setProperty('--c-plum','76 29 149');d.style.setProperty('--c-grape','59 7 100');d.style.setProperty('--c-iris','124 58 237');d.style.setProperty('--c-lilac','237 233 254');
+d.style.setProperty('--c-ink','29 29 31');d.style.setProperty('--c-canvas','245 245 247');d.style.setProperty('--c-line','229 229 234');d.style.setProperty('--c-surface','255 255 255');
 }else if(th==='coral'){
 d.style.setProperty('--c-plum','225 91 65');d.style.setProperty('--c-grape','180 57 36');d.style.setProperty('--c-iris','241 127 101');d.style.setProperty('--c-lilac','255 237 232');
-d.style.setProperty('--c-ink','48 20 16');d.style.setProperty('--c-canvas','255 249 247');d.style.setProperty('--c-line','249 224 218');d.style.setProperty('--c-surface','255 255 255');
+d.style.setProperty('--c-ink','29 29 31');d.style.setProperty('--c-canvas','245 245 247');d.style.setProperty('--c-line','229 229 234');d.style.setProperty('--c-surface','255 255 255');
 }else{
 var acc=base;
 if(dark){for(var i=0;i<10&&lum(acc)<0.35;i++)acc=mix(acc,0.1);}
 d.style.setProperty('--c-plum',acc.join(' '));
-d.style.setProperty('--c-grape',mix(acc,dark?0.16:-0.38).join(' '));
+d.style.setProperty('--c-grape',mix(acc,dark?0.16:-0.32).join(' '));
 d.style.setProperty('--c-iris',mix(acc,0.26).join(' '));
 d.style.setProperty('--c-lilac',mix(acc,dark?-0.78:0.88).join(' '));
-d.style.setProperty('--c-ink',dark?'237 233 254':'26 13 46');
-d.style.setProperty('--c-canvas',dark?'20 12 33':'250 249 253');
-d.style.setProperty('--c-line',dark?'54 38 82':'232 227 243');
-d.style.setProperty('--c-surface',dark?'30 20 48':'255 255 255');
+d.style.setProperty('--c-ink',dark?'245 245 247':'29 29 31');
+d.style.setProperty('--c-canvas',dark?'0 0 0':'245 245 247');
+d.style.setProperty('--c-line',dark?'56 56 58':'229 229 234');
+d.style.setProperty('--c-surface',dark?'28 28 30':'255 255 255');
 }
 d.style.setProperty('--app-font-size',{small:'14px',medium:'16px',large:'18px'}[s.fontSize||'medium']||'16px');
 d.dataset.theme=th;d.style.colorScheme=dark?'dark':'light';

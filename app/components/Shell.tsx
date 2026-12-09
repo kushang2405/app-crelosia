@@ -3,14 +3,16 @@
 import { ReactNode, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShieldAlert } from 'lucide-react';
+import { ShieldAlert, MoreHorizontal } from 'lucide-react';
+import { motion } from 'motion/react';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import { Modal, Field, Input, Button } from './ui';
 import { useRequireAuth, changePassword } from '../lib/auth';
-import { canAccessModule, type Module } from '../lib/platform';
+import { canAccessModule, navForContext, type Module } from '../lib/platform';
 import { useFeatures } from '../lib/features';
 import { useHospital, isPageAllowed } from '../lib/hospital';
+import { APPLE_SPRINGS, useAppleReducedMotion } from '../lib/apple-motion';
 
 export default function Shell({
   title,
@@ -20,11 +22,6 @@ export default function Shell({
 }: {
   title: string;
   subtitle?: string;
-  /**
-   * Which permission module this page belongs to. The sidebar already hides
-   * links a role cannot use, but without this the page itself was reachable
-   * by typing the URL.
-   */
   module?: Module;
   children: ReactNode;
 }) {
@@ -38,6 +35,7 @@ export default function Shell({
   const pathname = usePathname();
   const { features } = useFeatures();
   const { hospital } = useHospital();
+  const reduced = useAppleReducedMotion();
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -59,6 +57,8 @@ export default function Shell({
 
   const permitted = !module || (canAccessModule(user.role, module) && !isFeatureDisabled);
 
+  const navTabs = navForContext(user.role, hospital, features).slice(0, 4);
+
   const handleChangePassword = async () => {
     setPwError('');
     setPwSuccess(false);
@@ -78,14 +78,19 @@ export default function Shell({
   };
 
   return (
-    <div className="min-h-screen flex bg-canvas">
+    <div className="min-h-screen flex bg-canvas relative">
+      {/* Subtle Apple ambient canvas tint */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top_right,rgb(var(--c-plum)/0.045),transparent_55%)]"
+      />
       <Sidebar
         role={user.role}
         branch={user.branch}
         mobileOpen={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
       />
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="relative flex-1 min-w-0 flex flex-col">
         <Topbar
           title={title}
           subtitle={subtitle}
@@ -93,9 +98,25 @@ export default function Shell({
           onPasswordChange={() => setPwOpen(true)}
           onOpenMobileNav={() => setMobileNavOpen(true)}
         />
-        <main className="flex-1 p-6 md:p-8 max-w-[1400px] w-full mx-auto">
+        <main className="flex-1 px-4 pt-5 pb-24 sm:px-6 md:px-7 lg:pt-6 lg:pb-10 max-w-[1440px] w-full mx-auto">
           {permitted ? (
-            children
+            <motion.div
+              key={pathname}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={reduced ? APPLE_SPRINGS.reduced : APPLE_SPRINGS.snappy}
+            >
+              {/* iOS / macOS Large Display Header */}
+              <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+                <div>
+                  <h1 className="apple-title text-[24px] sm:text-[28px] font-bold text-ink">{title}</h1>
+                  {subtitle && (
+                    <p className="text-[13px] text-ink/50 mt-0.5">{subtitle}</p>
+                  )}
+                </div>
+              </div>
+              {children}
+            </motion.div>
           ) : isFeatureDisabled ? (
             <div className="flex flex-col items-center justify-center text-center py-20">
               <div className="w-14 h-14 rounded-2xl bg-coral/15 text-coral flex items-center justify-center mb-4">
@@ -107,7 +128,7 @@ export default function Shell({
               </p>
               <Link
                 href="/"
-                className="hv-lift mt-6 inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-plum text-white text-sm font-medium"
+                className="hv-lift mt-6 inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-plum text-white text-sm font-medium"
               >
                 Back to dashboard
               </Link>
@@ -124,7 +145,7 @@ export default function Shell({
               </p>
               <Link
                 href="/"
-                className="hv-lift mt-6 inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-plum text-white text-sm font-medium"
+                className="hv-lift mt-6 inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-plum text-white text-sm font-medium"
               >
                 Back to dashboard
               </Link>
@@ -132,6 +153,36 @@ export default function Shell({
           )}
         </main>
       </div>
+
+      {/* Native iOS / iPadOS Bottom Tab Bar on Mobile */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 px-2 apple-glass border-t border-ink/[0.08] dark:border-white/[0.1] flex items-center justify-around">
+        {navTabs.map((item) => {
+          const active = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+          const Icon = item.DisplayIcon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] py-1 px-2 rounded-xl transition-colors active:scale-95 ${
+                active ? 'text-plum' : 'text-ink/50'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className="text-[10px] font-semibold truncate max-w-[68px]">
+                {item.displayLabel.split(' ')[0]}
+              </span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 min-w-[56px] py-1 px-2 rounded-xl text-ink/50 active:scale-95"
+        >
+          <MoreHorizontal className="w-5 h-5" />
+          <span className="text-[10px] font-semibold">More</span>
+        </button>
+      </nav>
 
       <Modal open={pwOpen} onClose={() => { setPwOpen(false); setPwError(''); setPwSuccess(false); }} title="Change password">
         <div className="space-y-3">

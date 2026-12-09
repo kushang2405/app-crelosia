@@ -5,11 +5,13 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   User, Mail, Phone, Lock, MapPin, Eye, EyeOff, Plus, Trash2,
-  PawPrint, ShieldAlert, ArrowRight, CheckCircle2, AlertCircle, HeartPulse,
+  PawPrint, ShieldAlert, ArrowRight, CheckCircle2, AlertCircle, HeartPulse, Sparkles, Stethoscope,
 } from 'lucide-react';
-import { CrelosiaWordmark } from '../../components/crelosia-logo';
-import { Field, Input, Select, DateInput, NumberInput, Textarea, Button, Card } from '../../components/ui';
+import { AnimatePresence, motion } from 'motion/react';
+import { CrelosiaIcon, CrelosiaWordmark } from '../../components/crelosia-logo';
+import { Field, Input, Select, DateInput, NumberInput, Textarea, Button, Card, Switch } from '../../components/ui';
 import { authFetch, storeAuthSession } from '../../lib/auth';
+import { APPLE_SPRINGS, useAppleReducedMotion } from '../../lib/apple-motion';
 
 type PetDraft = {
   key: string;
@@ -54,6 +56,7 @@ export default function HospitalPatientSignupPage() {
   const params = useParams();
   const router = useRouter();
   const hospitalSlug = String(params?.hospitalSlug || '').trim();
+  const reduced = useAppleReducedMotion();
 
   const [checking, setChecking] = useState(true);
   const [clinicValid, setClinicValid] = useState(false);
@@ -64,7 +67,6 @@ export default function HospitalPatientSignupPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // Owner details (matching Admin register modal + account login fields)
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -74,7 +76,6 @@ export default function HospitalPatientSignupPage() {
   const [emergencyContactRelation, setEmergencyContactRelation] = useState('');
   const [emergencyContactPhone, setEmergencyContactPhone] = useState('');
 
-  // Multi-pet builder
   const [pets, setPets] = useState<PetDraft[]>([emptyPetDraft()]);
 
   useEffect(() => {
@@ -176,136 +177,188 @@ export default function HospitalPatientSignupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas px-4 py-8 md:py-10">
-      <div className="max-w-3xl mx-auto">
-        {/* Strictly show Crelosia brand name & logo on signup */}
-        <div className="flex flex-col items-center text-center mb-6">
-          <CrelosiaWordmark />
-          <p className="text-xs text-ink/55 mt-2">
-            Patient Self-Registration &amp; Online Appointment Portal
-          </p>
-        </div>
+    <div className="min-h-screen bg-canvas relative overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -top-40 left-1/2 -translate-x-1/2 w-[780px] h-[420px] rounded-full bg-plum/[0.06] blur-3xl"
+      />
 
+      {/* Translucent Apple Top Bar */}
+      <header className="sticky top-0 z-20 apple-glass border-b border-ink/[0.06] px-4 md:px-8 h-14 flex items-center justify-between">
+        <CrelosiaWordmark className="scale-[0.76] origin-left" />
+        <Link
+          href="/login"
+          className="hv-lift inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface border border-ink/[0.08] text-xs font-semibold text-ink shadow-apple-sm"
+        >
+          Existing account? <span className="text-plum">Sign In</span>
+        </Link>
+      </header>
+
+      <div className="relative max-w-4xl mx-auto px-4 py-8 md:py-10">
         {checking ? (
-          <Card className="p-10 text-center text-sm text-ink/55">
+          <Card className="p-12 text-center text-sm text-ink/55">
             Verifying registration link...
           </Card>
         ) : !clinicValid ? (
-          <Card className="p-8 text-center max-w-md mx-auto">
-            <div className="w-12 h-12 rounded-2xl bg-coral/15 text-coral flex items-center justify-center mx-auto mb-3">
+          <Card className="p-9 text-center max-w-md mx-auto">
+            <div className="w-12 h-12 rounded-2xl bg-coral/15 text-coral flex items-center justify-center mx-auto mb-3.5">
               <AlertCircle className="w-6 h-6" />
             </div>
-            <h1 className="text-lg font-bold text-ink">Link Unavailable</h1>
-            <p className="text-sm text-ink/60 mt-1">{linkError}</p>
-            <div className="mt-5">
+            <h1 className="apple-title text-lg font-bold text-ink">Link Unavailable</h1>
+            <p className="text-sm text-ink/60 mt-1.5">{linkError}</p>
+            <div className="mt-6">
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-plum text-white text-xs font-semibold"
+                className="hv-lift inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-plum text-white text-xs font-semibold shadow-lift-sm"
               >
                 Go to Sign In <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
           </Card>
         ) : (
-          <Card className="p-6 md:p-8 shadow-sm">
-            <div className="pb-5 mb-6 border-b border-line">
-              <h1 className="text-xl font-bold text-ink">
-                {isHuman ? 'Patient Registration' : 'Pet Parent & Patient Registration'}
-              </h1>
-              <p className="text-xs text-ink/55 mt-0.5">
-                Register your profile and pets to book appointments, view reports, and download certificates.
-              </p>
+          <motion.div
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reduced ? APPLE_SPRINGS.reduced : APPLE_SPRINGS.ui}
+            className="space-y-6"
+          >
+            {/* Modern Apple Gradient Onboarding Hero Banner */}
+            <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-grape via-plum to-iris text-white p-6 sm:p-8 shadow-lift">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-12 -right-12 w-56 h-56 rounded-full bg-white/15 blur-2xl"
+              />
+              <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[11px] font-semibold mb-3">
+                    {isHuman ? <Stethoscope className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    {isHuman ? 'Patient Registration Portal' : 'Pet Parent Onboarding Portal'}
+                  </div>
+                  <h1 className="apple-title text-[24px] sm:text-[30px] font-bold tracking-[-0.025em]">
+                    {isHuman ? 'Create Your Patient Profile' : 'Register Your Pets & Account'}
+                  </h1>
+                  <p className="text-[13px] text-white/80 mt-1 max-w-xl">
+                    Book clinic visits, view lab diagnostics, and access medical certificates securely in one place.
+                  </p>
+                </div>
+                <div className="hidden sm:flex w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 items-center justify-center shrink-0">
+                  <CrelosiaIcon className="w-10 h-10" />
+                </div>
+              </div>
             </div>
 
             {error && (
-              <div className="mb-5 flex items-start gap-2 text-xs font-medium text-coral bg-coral/10 border border-coral/25 rounded-xl px-3.5 py-2.5">
+              <div className="flex items-start gap-2.5 text-xs font-medium text-coral bg-coral/10 border border-coral/25 rounded-2xl px-4 py-3">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
                 <span>{error}</span>
               </div>
             )}
 
             <form onSubmit={handleSignup} className="space-y-6">
-                {/* 1. Owner & Account Information */}
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-plum">
-                    <User className="w-4 h-4" />
-                    {isHuman ? '1. Account & Contact Details' : '1. Owner & Account Details'}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <Field label="Full Name" required>
-                      <Input icon={User} value={name} onChange={(e) => setName(e.target.value)} placeholder="Kavita Joshi" />
-                    </Field>
-                    <Field label="Phone / WhatsApp Number" required>
-                      <Input icon={Phone} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" />
-                    </Field>
-                    <Field label="Email Address (for Login)" required>
-                      <Input type="email" icon={Mail} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="kavita@example.com" />
-                    </Field>
-                    <Field label="Create Password" required hint="Minimum 6 characters">
-                      <div className="relative">
-                        <Input
-                          type={showPass ? 'text' : 'password'}
-                          icon={Lock}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Create a strong password"
-                          className="pr-10"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPass(!showPass)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-ink/40 hover:text-ink"
-                        >
-                          {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                      </div>
-                    </Field>
-                  </div>
-
-                  <Field label="Residential Address">
-                    <Input icon={MapPin} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House / Flat No., Street, City" />
-                  </Field>
-
-                  <div className="pt-2">
-                    <div className="text-[11px] font-semibold text-ink/50 uppercase tracking-wide mb-2">
-                      Emergency Contact (Optional)
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <Field label="Contact Name">
-                        <Input value={emergencyContactName} onChange={(e) => setEmergencyContactName(e.target.value)} placeholder="Family member name" />
-                      </Field>
-                      <Field label="Relationship">
-                        <Input value={emergencyContactRelation} onChange={(e) => setEmergencyContactRelation(e.target.value)} placeholder="Spouse / Parent" />
-                      </Field>
-                      <Field label="Emergency Phone">
-                        <Input value={emergencyContactPhone} onChange={(e) => setEmergencyContactPhone(e.target.value)} placeholder="+91 98765 00000" />
-                      </Field>
-                    </div>
+              {/* Section 1: Apple Inset Grouped Card */}
+              <Card className="p-5 sm:p-7 space-y-5">
+                <div className="flex items-center gap-3 pb-4 border-b border-ink/[0.06]">
+                  <span className="w-7 h-7 rounded-full bg-plum text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <div>
+                    <h2 className="apple-heading text-[16px] font-semibold text-ink">
+                      {isHuman ? 'Account & Contact Details' : 'Owner & Account Details'}
+                    </h2>
+                    <p className="text-xs text-ink/50">Used to sign in to your private Patient Portal</p>
                   </div>
                 </div>
 
-                {/* 2. Multi-Pet Section */}
-                <div className="border-t border-line pt-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-plum">
-                      <PawPrint className="w-4 h-4" />
-                      {isHuman ? '2. Patient Profile' : `2. Pet Details (${pets.length})`}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Field label="Full Name" required>
+                    <Input icon={User} value={name} onChange={(e) => setName(e.target.value)} placeholder="Kavita Joshi" />
+                  </Field>
+                  <Field label="Phone / WhatsApp Number" required>
+                    <Input icon={Phone} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" />
+                  </Field>
+                  <Field label="Email Address (for Login)" required>
+                    <Input type="email" icon={Mail} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="kavita@example.com" />
+                  </Field>
+                  <Field label="Create Password" required hint="Minimum 6 characters">
+                    <div className="relative">
+                      <Input
+                        type={showPass ? 'text' : 'password'}
+                        icon={Lock}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Create a strong password"
+                        className="[&_input]:pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPass(!showPass)}
+                        className="hv-icon absolute right-3 top-1/2 -translate-y-1/2 text-ink/40 hover:text-ink"
+                      >
+                        {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
                     </div>
-                    {!isHuman && (
-                      <Button type="button" size="sm" variant="outline" onClick={addAnotherPet}>
-                        <Plus className="w-3.5 h-3.5" /> Add Another Pet
-                      </Button>
-                    )}
-                  </div>
+                  </Field>
+                </div>
 
-                  <div className="space-y-4">
+                <Field label="Residential Address">
+                  <Input icon={MapPin} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House / Flat No., Street, City" />
+                </Field>
+
+                <div className="rounded-2xl bg-canvas/85 border border-ink/[0.06] p-4 space-y-3">
+                  <div className="text-xs font-semibold text-ink/70">Emergency Contact (Optional)</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Field label="Contact Name">
+                      <Input value={emergencyContactName} onChange={(e) => setEmergencyContactName(e.target.value)} placeholder="Family member name" />
+                    </Field>
+                    <Field label="Relationship">
+                      <Input value={emergencyContactRelation} onChange={(e) => setEmergencyContactRelation(e.target.value)} placeholder="Spouse / Parent" />
+                    </Field>
+                    <Field label="Emergency Phone">
+                      <Input value={emergencyContactPhone} onChange={(e) => setEmergencyContactPhone(e.target.value)} placeholder="+91 98765 00000" />
+                    </Field>
+                  </div>
+                </div>
+              </Card>
+
+              {/* Section 2: Multi-Pet / Patient Inset Grouped Cards */}
+              <Card className="p-5 sm:p-7 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-ink/[0.06]">
+                  <div className="flex items-center gap-3">
+                    <span className="w-7 h-7 rounded-full bg-plum text-white text-xs font-bold flex items-center justify-center shrink-0">
+                      2
+                    </span>
+                    <div>
+                      <h2 className="apple-heading text-[16px] font-semibold text-ink">
+                        {isHuman ? 'Patient Medical Profile' : `Pet Profiles (${pets.length})`}
+                      </h2>
+                      <p className="text-xs text-ink/50">
+                        {isHuman ? 'Add clinical details to speed up check-in' : 'Add one or more pets under your family account'}
+                      </p>
+                    </div>
+                  </div>
+                  {!isHuman && (
+                    <Button type="button" size="sm" variant="soft" onClick={addAnotherPet}>
+                      <Plus className="w-3.5 h-3.5" /> Add Another Pet
+                    </Button>
+                  )}
+                </div>
+
+                <div className="space-y-4">
+                  <AnimatePresence initial={false}>
                     {pets.map((pet, idx) => (
-                      <div key={pet.key} className="rounded-2xl border border-line bg-canvas/50 p-4 space-y-3">
+                      <motion.div
+                        key={pet.key}
+                        layout={!reduced}
+                        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
+                        transition={reduced ? APPLE_SPRINGS.reduced : APPLE_SPRINGS.snappy}
+                        className="rounded-2xl border border-ink/[0.07] bg-canvas/75 p-4 sm:p-5 space-y-4"
+                      >
                         <div className="flex items-center justify-between">
-                          <div className="text-xs font-bold text-ink flex items-center gap-1.5">
-                            <span className="w-5 h-5 rounded-full bg-lilac text-plum flex items-center justify-center text-[11px]">
-                              {idx + 1}
+                          <div className="text-xs font-semibold text-ink flex items-center gap-2">
+                            <span className="w-6 h-6 rounded-full bg-lilac text-plum flex items-center justify-center text-[11px] font-bold">
+                              <PawPrint className="w-3 h-3" />
                             </span>
                             {isHuman ? 'Patient Information' : `Pet #${idx + 1}${pet.name ? ` — ${pet.name}` : ''}`}
                           </div>
@@ -313,14 +366,14 @@ export default function HospitalPatientSignupPage() {
                             <button
                               type="button"
                               onClick={() => removePet(pet.key)}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-coral hover:underline"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-coral/10 text-xs font-medium text-coral hover:bg-coral hover:text-white transition-colors"
                             >
-                              <Trash2 className="w-3.5 h-3.5" /> Remove
+                              <Trash2 className="w-3 h-3" /> Remove
                             </button>
                           )}
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                           <Field label={isHuman ? 'Patient Full Name' : 'Pet Name'} required>
                             <Input
                               value={pet.name}
@@ -410,7 +463,7 @@ export default function HospitalPatientSignupPage() {
                           )}
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                           <Field label="Known Allergies">
                             <Input
                               icon={ShieldAlert}
@@ -429,7 +482,7 @@ export default function HospitalPatientSignupPage() {
                           </Field>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                           <Field label="Additional Notes">
                             <Textarea
                               rows={2}
@@ -439,34 +492,35 @@ export default function HospitalPatientSignupPage() {
                             />
                           </Field>
                           {!isHuman && (
-                            <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer select-none pt-2">
-                              <input
-                                type="checkbox"
+                            <div className="pt-2">
+                              <Switch
                                 checked={pet.sterilized}
-                                onChange={(e) => patchPet(pet.key, 'sterilized', e.target.checked)}
-                                className="w-4 h-4 rounded accent-plum"
+                                onChange={(checked) => patchPet(pet.key, 'sterilized', checked)}
+                                label="Spayed / Neutered"
+                                hint="Mark if the pet is already sterilized"
                               />
-                              Spayed / Neutered (Sterilized)
-                            </label>
+                            </div>
                           )}
                         </div>
-                      </div>
+                      </motion.div>
                     ))}
-                  </div>
+                  </AnimatePresence>
                 </div>
+              </Card>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line">
-                  <div className="flex items-center gap-1.5 text-xs text-ink/55">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    Your account &amp; pets will be linked privately to this clinic.
-                  </div>
-                  <Button type="submit" disabled={submitting} className="px-6 h-10">
-                    {submitting ? 'Creating Account...' : 'Complete Registration'}
-                    {!submitting && <ArrowRight className="w-4 h-4" />}
-                  </Button>
+              {/* Floating Submission Footer */}
+              <div className="apple-glass rounded-2xl border border-ink/[0.07] p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 shadow-soft">
+                <div className="flex items-center gap-2 text-xs text-ink/60">
+                  <CheckCircle2 className="w-4 h-4 text-[#34C759] shrink-0" />
+                  <span>Your account &amp; records are encrypted and linked privately to this clinic.</span>
                 </div>
-              </form>
-          </Card>
+                <Button type="submit" size="lg" disabled={submitting}>
+                  {submitting ? 'Creating Account...' : 'Complete Registration'}
+                  {!submitting && <ArrowRight className="w-4 h-4 hv-slide" />}
+                </Button>
+              </div>
+            </form>
+          </motion.div>
         )}
       </div>
     </div>

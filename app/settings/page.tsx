@@ -142,10 +142,10 @@ export default function SettingsPage() {
           <SectionTitle title="Theme & appearance" />
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { name: 'Light', value: 'light', icon: Sun, bg: 'bg-white', text: 'text-ink', border: 'border-line' },
-              { name: 'Dark', value: 'dark', icon: Moon, bg: 'bg-ink', text: 'text-white', border: 'border-line' },
-              { name: 'Violet (Default)', value: 'plum', icon: Building, bg: 'bg-lilac', text: 'text-plum', border: 'border-lilac' },
-              { name: 'Coral', value: 'coral', icon: Building, bg: 'bg-coral/15', text: 'text-coral', border: 'border-coral/30' },
+              { name: 'Light (Default)', value: 'light', icon: Sun, bg: 'bg-[#F5F5F7]', text: 'text-ink', border: 'border-line' },
+              { name: 'Dark', value: 'dark', icon: Moon, bg: 'bg-[#1C1C1E]', text: 'text-white', border: 'border-white/10' },
+              { name: 'Violet (Crelosia)', value: 'plum', icon: Building, bg: 'bg-[#4C1D95]/15', text: 'text-[#4C1D95]', border: 'border-[#4C1D95]/25' },
+              { name: 'Coral', value: 'coral', icon: Building, bg: 'bg-[#E15B41]/15', text: 'text-[#E15B41]', border: 'border-[#E15B41]/25' },
             ].map((theme) => (
               <button key={theme.value} onClick={() => set('theme', theme.value)}
                 className={`rounded-2xl p-5 border-2 transition-all text-center ${current.theme === theme.value ? 'border-plum ring-2 ring-lilac' : 'border-line hover:border-plum/30'}`}>

@@ -616,16 +616,16 @@ export default function PatientPortalPage() {
   return (
     <div className="min-h-screen bg-canvas flex flex-col">
       {/* Portal Top Header */}
-      <header className="sticky top-0 z-30 bg-surface border-b border-line px-4 md:px-8 h-16 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 apple-glass border-b border-ink/[0.06] dark:border-white/[0.08] px-4 md:px-8 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           {hospital.logoDataUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={hospital.logoDataUrl} alt={hospital.name} className="w-9 h-9 rounded-xl object-contain border border-line bg-white p-0.5 shrink-0" />
+            <img src={hospital.logoDataUrl} alt={hospital.name} className="w-9 h-9 rounded-xl object-contain border border-ink/[0.08] bg-white p-0.5 shrink-0 shadow-apple-sm" />
           ) : (
             <CrelosiaIcon className="w-9 h-9 shrink-0" />
           )}
           <div className="min-w-0">
-            <div className="text-sm font-bold text-ink truncate">{hospital.name}</div>
+            <div className="text-[14.5px] font-semibold tracking-[-0.01em] text-ink truncate">{hospital.name}</div>
             <div className="text-[11px] text-ink/50 flex items-center gap-1.5 truncate">
               <Building2 className="w-3 h-3 shrink-0" />
               <span>Patient Portal</span>
@@ -672,18 +672,21 @@ export default function PatientPortalPage() {
 
         {/* Navigation Pills */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5 p-1 bg-surface border border-line rounded-xl">
+          <div className="flex flex-wrap gap-1 p-1 bg-ink/[0.055] dark:bg-white/[0.07] border border-ink/[0.05] dark:border-white/[0.06] rounded-[14px]">
             {tabs.map((t) => {
               const Icon = t.icon;
+              const active = tab === t.id;
               return (
                 <button
                   key={t.id}
                   onClick={() => setTab(t.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                    tab === t.id ? 'bg-plum text-white' : 'text-ink/60 hover:text-ink hover:bg-canvas'
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                    active
+                      ? 'bg-surface text-ink shadow-apple-sm border border-ink/[0.04]'
+                      : 'text-ink/60 hover:text-ink'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <Icon className={`w-3.5 h-3.5 ${active ? 'text-plum' : 'text-ink/50'}`} />
                   {t.label}
                 </button>
               );
