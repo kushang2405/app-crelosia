@@ -31,6 +31,8 @@ import {
   X,
   Upload,
   Search,
+  Image as ImageIcon,
+  ClipboardList,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -94,6 +96,8 @@ type HospitalAdminRecord = {
     certificates: boolean;
     reports: boolean;
     patientSignup?: boolean;
+    visitFiles?: boolean;
+    xrayImaging?: boolean;
   };
   bookingConfig?: {
     enabled: boolean;
@@ -186,7 +190,14 @@ type HospitalForm = {
   branchEnabled: boolean;
   branchLimit: number;
   branches: BranchDraft[];
-  features: { whatsapp: boolean; certificates: boolean; reports: boolean; patientSignup: boolean };
+  features: {
+    whatsapp: boolean;
+    certificates: boolean;
+    reports: boolean;
+    patientSignup: boolean;
+    visitFiles: boolean;
+    xrayImaging: boolean;
+  };
   allowedPages: AllowedPagesMap;
   whatsappConfig: WhatsappConfigDraft;
   adminName: string;
@@ -212,7 +223,7 @@ function makeEmptyForm(): HospitalForm {
     branches: [
       { id: 'branch-1', name: 'Main Branch', phone: '', email: '', address: '', status: 'Active' },
     ],
-    features: { whatsapp: true, certificates: true, reports: true, patientSignup: true },
+    features: { whatsapp: true, certificates: true, reports: true, patientSignup: true, visitFiles: true, xrayImaging: true },
     allowedPages: { ...DEFAULT_ALLOWED_PAGES },
     whatsappConfig: { ...DEFAULT_WA_CONFIG },
     adminName: '',
@@ -359,6 +370,8 @@ export default function SuperAdminPage() {
         certificates: h.features?.certificates !== false,
         reports: h.features?.reports !== false,
         patientSignup: h.features?.patientSignup !== false,
+        visitFiles: h.features?.visitFiles !== false,
+        xrayImaging: h.features?.xrayImaging !== false,
       },
       allowedPages: { ...DEFAULT_ALLOWED_PAGES, ...(h.allowedPages || {}) },
       whatsappConfig: { ...DEFAULT_WA_CONFIG, ...(h.whatsappConfig || {}) },
@@ -1446,6 +1459,20 @@ export default function SuperAdminPage() {
                           icon: Users,
                           hasPage: false,
                         },
+                        {
+                          key: 'visitFiles' as const,
+                          label: 'Patient Visit Files & Case Timeline',
+                          desc: 'Unified visit records, complaints, vitals & quick Rx',
+                          icon: ClipboardList,
+                          hasPage: false,
+                        },
+                        {
+                          key: 'xrayImaging' as const,
+                          label: 'X-Ray & Imaging Upload / Viewer',
+                          desc: 'Scan uploads with zoom & contrast/invert lightbox',
+                          icon: ImageIcon,
+                          hasPage: false,
+                        },
                       ].map((item) => {
                         const Icon = item.icon;
                         const checked = form.features[item.key];
@@ -1511,9 +1538,9 @@ export default function SuperAdminPage() {
                       {ALL_PAGE_TOGGLES.map((page) => {
                         const checked = form.allowedPages[page.key as Module] !== false;
                         return (
-                          <label
+                          <div
                             key={page.key}
-                            className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border cursor-pointer transition-colors ${
+                            className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border transition-colors ${
                               checked
                                 ? 'bg-white border-plum/25 text-ink'
                                 : 'bg-canvas/60 border-line text-ink/45'
@@ -1526,11 +1553,10 @@ export default function SuperAdminPage() {
                                 {page.vetOnly ? ' • Vet Only' : ''}
                               </div>
                             </div>
-                            <input
-                              type="checkbox"
+                            <Toggle
                               checked={checked}
-                              onChange={(e) => {
-                                const val = e.target.checked;
+                              label={page.label}
+                              onChange={(val) => {
                                 setForm((prev) => ({
                                   ...prev,
                                   allowedPages: { ...prev.allowedPages, [page.key]: val },
@@ -1539,9 +1565,8 @@ export default function SuperAdminPage() {
                                     : {}),
                                 }));
                               }}
-                              className="h-4 w-4 accent-plum rounded"
                             />
-                          </label>
+                          </div>
                         );
                       })}
                     </div>

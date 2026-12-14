@@ -14,6 +14,7 @@ import {
   localDateISO, num, numMin, round2, isZeroMoney,
 } from '../lib/helpers';
 import { useSettings, formatMoney, formatDate, prefixFor } from '../lib/settings';
+import { consumeBillingPrefill } from '../lib/visit-handoff';
 
 type Tab = 'invoices' | 'accounting';
 type DocFilter = 'all' | 'Invoice' | 'Estimate' | 'Credit Note' | 'Receipt' | 'Refund';
@@ -456,6 +457,36 @@ export default function BillingPage() {
     }
     return list;
   }, [db?.medStock]);
+
+  useEffect(() => {
+    if (!db) return;
+    const prefill = consumeBillingPrefill();
+    if (!prefill) return;
+    setTab('invoices');
+    setEditingId(null);
+    setInvErr({});
+    setInvForm({
+      docType: 'Invoice',
+      ownerId: prefill.ownerId || '',
+      petId: prefill.petId || '',
+      date: prefill.date || localDateISO(),
+      dueDate: '',
+      discount: '0',
+      discountType: 'Fixed',
+      taxRate: '0',
+      consultantCharge: '',
+      fileCharge: '',
+      dripperCharge: '',
+      injectionCharge: '',
+      surgeryCharge: '',
+    });
+    setItems(
+      prefill.note
+        ? [{ ...blankCustomItem(), description: prefill.note }]
+        : [blankItem('Medication')],
+    );
+    setInvModal(true);
+  }, [db]);
 
   if (!db) return <Shell module="billing" title="Billing"><div className="text-sm text-ink/50">Loading...</div></Shell>;
 

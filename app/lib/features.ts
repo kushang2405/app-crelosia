@@ -5,42 +5,47 @@ import { apiFetch } from './api';
 import { getToken } from './auth';
 import { getStoredHospital, HOSPITAL_CHANGE_EVENT, type HospitalProfile } from './hospital';
 
-export type FeatureKey = 'whatsapp' | 'certificates' | 'reports';
+export type FeatureKey = 'whatsapp' | 'certificates' | 'reports' | 'visitFiles' | 'xrayImaging';
 
 export type FeatureToggles = {
   whatsapp: boolean;
   certificates: boolean;
   reports: boolean;
+  visitFiles: boolean;
+  xrayImaging: boolean;
 };
 
 export const defaultFeatures: FeatureToggles = {
   whatsapp: true,
   certificates: true,
   reports: true,
+  visitFiles: true,
+  xrayImaging: true,
 };
 
 const STORAGE_KEY = 'petcare-feature-toggles';
 const CHANGE_EVENT = 'petcare-features-change';
 
+function normalizeFeatureObj(raw: Partial<Record<FeatureKey, unknown>> | null | undefined): FeatureToggles {
+  return {
+    whatsapp: raw?.whatsapp !== false,
+    certificates: raw?.certificates !== false,
+    reports: raw?.reports !== false,
+    visitFiles: raw?.visitFiles !== false,
+    xrayImaging: raw?.xrayImaging !== false,
+  };
+}
+
 export function getStoredFeatures(): FeatureToggles {
   if (typeof window === 'undefined') return defaultFeatures;
   const hosp = getStoredHospital();
   if (hosp?.features) {
-    return {
-      whatsapp: hosp.features.whatsapp !== false,
-      certificates: hosp.features.certificates !== false,
-      reports: hosp.features.reports !== false,
-    };
+    return normalizeFeatureObj(hosp.features);
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultFeatures;
-    const parsed = JSON.parse(raw);
-    return {
-      whatsapp: parsed.whatsapp !== false,
-      certificates: parsed.certificates !== false,
-      reports: parsed.reports !== false,
-    };
+    return normalizeFeatureObj(JSON.parse(raw));
   } catch {
     return defaultFeatures;
   }
@@ -61,21 +66,13 @@ export async function fetchFeatures(): Promise<FeatureToggles> {
   try {
     const hosp = getStoredHospital();
     if (hosp?.features) {
-      const merged: FeatureToggles = {
-        whatsapp: hosp.features.whatsapp !== false,
-        certificates: hosp.features.certificates !== false,
-        reports: hosp.features.reports !== false,
-      };
+      const merged = normalizeFeatureObj(hosp.features);
       setStoredFeatures(merged);
       return merged;
     }
     const res = await apiFetch<{ key: string; data: FeatureToggles }>('/config/feature-toggles');
     if (res?.data) {
-      const merged: FeatureToggles = {
-        whatsapp: res.data.whatsapp !== false,
-        certificates: res.data.certificates !== false,
-        reports: res.data.reports !== false,
-      };
+      const merged = normalizeFeatureObj(res.data);
       setStoredFeatures(merged);
       return merged;
     }
@@ -120,11 +117,7 @@ export function useFeatures() {
     const hospHandler = (e: Event) => {
       const hosp = (e as CustomEvent<HospitalProfile | null>).detail;
       if (hosp?.features && mounted) {
-        setFeatures({
-          whatsapp: hosp.features.whatsapp !== false,
-          certificates: hosp.features.certificates !== false,
-          reports: hosp.features.reports !== false,
-        });
+        setFeatures(normalizeFeatureObj(hosp.features));
       }
     };
     window.addEventListener(CHANGE_EVENT, handler);

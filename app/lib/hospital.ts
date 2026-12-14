@@ -60,6 +60,8 @@ export type HospitalProfile = {
     certificates: boolean;
     reports: boolean;
     patientSignup?: boolean;
+    visitFiles?: boolean;
+    xrayImaging?: boolean;
   };
   adminName?: string;
   doctorQualification?: string;

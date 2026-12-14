@@ -58,6 +58,8 @@ function normalizeFeaturesAndPages(rawFeatures, rawAllowedPages, clinicType) {
     certificates: rawFeatures?.certificates !== false,
     reports: rawFeatures?.reports !== false,
     patientSignup: rawFeatures?.patientSignup !== false,
+    visitFiles: rawFeatures?.visitFiles !== false,
+    xrayImaging: rawFeatures?.xrayImaging !== false,
   };
   const defaults = {
     ...Hospital.DEFAULT_ALLOWED_PAGES,
@@ -457,6 +459,14 @@ router.put(
         features?.patientSignup !== undefined
           ? Boolean(features.patientSignup)
           : hospital.features?.patientSignup !== false,
+      visitFiles:
+        features?.visitFiles !== undefined
+          ? Boolean(features.visitFiles)
+          : hospital.features?.visitFiles !== false,
+      xrayImaging:
+        features?.xrayImaging !== undefined
+          ? Boolean(features.xrayImaging)
+          : hospital.features?.xrayImaging !== false,
     };
     hospital.features = mergedFeatures;
 

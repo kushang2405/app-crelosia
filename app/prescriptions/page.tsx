@@ -38,6 +38,7 @@ import { useAuth } from '../lib/auth';
 import { DOCTOR_ROLES } from '../lib/platform';
 import { confirmDelete, nextDocNumber } from '../lib/helpers';
 import { buildPrescriptionPdf } from '../lib/prescription-pdf';
+import { consumeRxPrefill } from '../lib/visit-handoff';
 import type { Prescription, PrescriptionItem, PrescriptionVitals } from '../lib/api';
 
 const FREQUENCY_OPTIONS: PrescriptionItem['frequency'][] = [
@@ -141,6 +142,7 @@ export default function PrescriptionsPage() {
 
   // Form fields
   const [petId, setPetId] = useState('');
+  const [medRecordId, setMedRecordId] = useState('');
   const [vet, setVet] = useState('');
   const [branch, setBranch] = useState('');
   const [date, setDate] = useState(today());
@@ -231,8 +233,44 @@ export default function PrescriptionsPage() {
     return { value: bmi.toFixed(1), category };
   }, [vitals.weightKg, vitals.heightCm]);
 
+  useEffect(() => {
+    if (!db) return;
+    const prefill = consumeRxPrefill();
+    if (!prefill) return;
+    const pt = db.pets.find((p) => p.id === prefill.petId);
+    setEditing(null);
+    setPetId(prefill.petId || sortedPatients[0]?.id || '');
+    setMedRecordId(prefill.medRecordId || '');
+    setVet(
+      prefill.vet ||
+        doctors.find((d) => d.name === user?.name)?.name ||
+        doctors[0]?.name ||
+        user?.name ||
+        '',
+    );
+    setBranch(user?.branch || branchNames[0] || '');
+    setDate(prefill.date || today());
+    setStatus('Active');
+    setVitals({
+      ...emptyVitals(),
+      weightKg: pt?.weightKg ? String(pt.weightKg) : '',
+      heightCm: pt?.heightCm ? String(pt.heightCm) : '',
+      ...(prefill.vitals || {}),
+    });
+    setChiefComplaint(prefill.chiefComplaint || '');
+    setExamination(prefill.examination || '');
+    setDiagnosis(prefill.diagnosis || '');
+    setItems([emptyItem()]);
+    setLabOrdersText('');
+    setAdvice(prefill.advice || '');
+    setFollowUpDate('');
+    setNotes('');
+    setModalOpen(true);
+  }, [db, sortedPatients, doctors, user, branchNames]);
+
   const openNew = () => {
     setEditing(null);
+    setMedRecordId('');
     setPetId(sortedPatients[0]?.id || '');
     setVet(
       doctors.find((d) => d.name === user?.name)?.name ||
@@ -257,6 +295,7 @@ export default function PrescriptionsPage() {
 
   const openEdit = (rx: Prescription) => {
     setEditing(rx);
+    setMedRecordId(rx.medRecordId || '');
     setPetId(rx.petId);
     setVet(rx.vet);
     setBranch(rx.branch || user?.branch || branchNames[0] || '');
@@ -326,7 +365,7 @@ export default function PrescriptionsPage() {
         nextDocNumber('RX', db.prescriptions.map((p) => p.prescriptionNumber)),
       petId,
       ownerId: pt?.ownerId || '',
-      medRecordId: editing?.medRecordId || '',
+      medRecordId: editing?.medRecordId || medRecordId || '',
       vet: vet || user?.name || 'Attending Doctor',
       branch,
       date,

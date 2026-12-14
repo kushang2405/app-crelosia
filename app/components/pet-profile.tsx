@@ -1,18 +1,25 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   X, PawPrint, Phone, Cake, Scale, Edit2, Trash2, FileText, QrCode, Cpu,
   CalendarDays, Image as ImageIcon, Folder, GitBranch, CheckCircle2, Plus, Activity, FileDown,
+  FilePlus2, Receipt,
 } from 'lucide-react';
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
 } from 'recharts';
 import { Card, Badge, Button, Modal, Field, Input, NumberInput, Select, DateInput, Checkbox, Textarea, ImagePicker } from './ui';
+import VisitFileTab from './visit-file-tab';
 import type { DB, Pet, Owner, Appointment, Invoice, PetPhoto, PetDocument } from '../lib/api';
 import { newId, today } from '../lib/store';
-import { useHospital } from '../lib/hospital';
+import { useAuth } from '../lib/auth';
+import { useHospital, isPageAllowed } from '../lib/hospital';
+import { useFeatures } from '../lib/features';
 import { useSettings } from '../lib/settings';
+import { canAccessModule } from '../lib/platform';
+import { setBillingPrefill, setRxPrefill } from '../lib/visit-handoff';
 import { confirmDelete } from '../lib/helpers';
 import { downloadPatientHistoryPdf, getPatientHistoryStats } from '../lib/patient-history-pdf';
 
@@ -46,7 +53,7 @@ type ProfileProps = {
   onUpdate: (patch: Partial<Pet>) => void;
 };
 
-type TabId = 'overview' | 'gallery' | 'documents' | 'pedigree';
+type TabId = 'overview' | 'visits' | 'gallery' | 'documents' | 'pedigree';
 
 function fallbackDbForPet(pet: Pet, owner: Owner | undefined, appointments: Appointment[], invoices: Invoice[]): DB {
   return {
@@ -82,45 +89,68 @@ function fallbackDbForPet(pet: Pet, owner: Owner | undefined, appointments: Appo
 }
 
 export function PetProfileDrawer({ pet, owner, appointments, invoices, db, onClose, onEdit, onDelete, onUpdate }: ProfileProps) {
+  const router = useRouter();
   const [tab, setTab] = useState<TabId>('overview');
+  const [visitModalOpen, setVisitModalOpen] = useState(false);
+  const { user } = useAuth();
   const { hospital, isHuman } = useHospital();
+  const { features } = useFeatures();
   const { settings } = useSettings();
   const effectiveDb = useMemo(
     () => db ?? fallbackDbForPet(pet, owner, appointments, invoices),
     [db, pet, owner, appointments, invoices],
   );
+  const visitCount = useMemo(
+    () => effectiveDb.medRecords.filter((m) => m.petId === pet.id).length,
+    [effectiveDb.medRecords, pet.id],
+  );
   const triggerHistoryDownload = () =>
     downloadPatientHistoryPdf({ pet, owner, db: effectiveDb, hospital, settings });
 
-  const tabs: { id: TabId; label: string }[] = isHuman
-    ? [
-        { id: 'overview', label: 'Overview' },
-        { id: 'gallery', label: 'Gallery' },
-        { id: 'documents', label: 'Documents' },
-      ]
-    : [
-        { id: 'overview', label: 'Overview' },
-        { id: 'gallery', label: 'Gallery' },
-        { id: 'documents', label: 'Documents' },
-        { id: 'pedigree', label: 'Pedigree' },
-      ];
+  const canWriteRx = Boolean(
+    user && canAccessModule(user.role, 'prescriptions') && isPageAllowed(hospital, 'prescriptions'),
+  );
+  const canBill = Boolean(
+    user && canAccessModule(user.role, 'billing') && isPageAllowed(hospital, 'billing'),
+  );
+
+  const tabs: { id: TabId; label: string }[] = [
+    { id: 'overview', label: 'Overview' },
+    ...(features.visitFiles ? [{ id: 'visits' as const, label: `Visits (${visitCount})` }] : []),
+    { id: 'gallery', label: 'Gallery' },
+    { id: 'documents', label: 'Documents' },
+    ...(!isHuman ? [{ id: 'pedigree' as const, label: 'Pedigree' }] : []),
+  ];
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
-      <div className="relative w-full max-w-2xl h-full bg-white shadow-soft overflow-y-auto">
+      <div className="absolute inset-0 bg-black/35 backdrop-blur-[4px]" onClick={onClose} />
+      <div className="relative w-full max-w-2xl h-full bg-surface shadow-apple-sheet overflow-y-auto flex flex-col">
         {/* Header */}
-        <div className="sticky top-0 bg-white border-b border-line px-5 h-14 flex items-center justify-between z-10">
-          <div className="flex items-center gap-2">
-            <PawPrint className="w-4 h-4 text-plum" />
-            <h3 className="text-sm font-semibold text-ink">{pet.name} · Patient Profile</h3>
+        <div className="sticky top-0 apple-glass border-b border-ink/[0.07] px-5 h-14 flex items-center justify-between z-10 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <PawPrint className="w-4 h-4 text-plum shrink-0" />
+            <h3 className="text-sm font-semibold text-ink truncate">{pet.name} · Patient Profile</h3>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
+            {features.visitFiles && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setTab('visits');
+                  setVisitModalOpen(true);
+                }}
+              >
+                <Plus className="w-3.5 h-3.5" /> New Visit
+              </Button>
+            )}
             <Button size="sm" variant="outline" onClick={triggerHistoryDownload}>
               <FileDown className="w-3.5 h-3.5 text-plum" />
-              Full History PDF
+              <span className="hidden sm:inline">Full File PDF</span>
             </Button>
-            <button onClick={onClose} className="text-ink/50 hover:text-ink"><X className="w-5 h-5" /></button>
+            <button onClick={onClose} className="w-8 h-8 rounded-full hover:bg-ink/[0.06] text-ink/55 hover:text-ink flex items-center justify-center">
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
@@ -188,13 +218,64 @@ export function PetProfileDrawer({ pet, owner, appointments, invoices, db, onClo
         </div>
 
         {/* Tab content */}
-        <div className="p-5">
+        <div className="p-5 flex-1">
           {tab === 'overview' && (
-            <OverviewTab
+            <div className="space-y-4">
+              {(features.visitFiles || canWriteRx || canBill) && (
+                <div className="flex flex-wrap gap-2">
+                  {features.visitFiles && (
+                    <Button
+                      size="sm"
+                      variant="soft"
+                      onClick={() => {
+                        setTab('visits');
+                        setVisitModalOpen(true);
+                      }}
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add Visit to File
+                    </Button>
+                  )}
+                  {canWriteRx && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setRxPrefill({ petId: pet.id, date: today() });
+                        router.push('/prescriptions');
+                      }}
+                    >
+                      <FilePlus2 className="w-3.5 h-3.5 text-plum" /> Write Prescription
+                    </Button>
+                  )}
+                  {canBill && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setBillingPrefill({ ownerId: owner?.id || pet.ownerId || '', petId: pet.id, date: today() });
+                        router.push('/billing');
+                      }}
+                    >
+                      <Receipt className="w-3.5 h-3.5 text-plum" /> Send to Billing
+                    </Button>
+                  )}
+                </div>
+              )}
+              <OverviewTab
+                pet={pet}
+                owner={owner}
+                db={effectiveDb}
+                onDownloadHistory={triggerHistoryDownload}
+              />
+            </div>
+          )}
+          {features.visitFiles && tab === 'visits' && (
+            <VisitFileTab
               pet={pet}
               owner={owner}
               db={effectiveDb}
-              onDownloadHistory={triggerHistoryDownload}
+              modalOpen={visitModalOpen}
+              onModalOpenChange={setVisitModalOpen}
             />
           )}
           {tab === 'gallery' && <GalleryTab pet={pet} onUpdate={onUpdate} />}
@@ -203,7 +284,7 @@ export function PetProfileDrawer({ pet, owner, appointments, invoices, db, onClo
         </div>
 
         {/* Footer actions */}
-        <div className="sticky bottom-0 bg-white border-t border-line px-5 h-14 flex items-center gap-2">
+        <div className="sticky bottom-0 apple-glass border-t border-ink/[0.07] px-5 h-14 flex items-center gap-2 shrink-0">
           <Button variant="soft" onClick={triggerHistoryDownload} className="flex-1">
             <FileDown className="w-4 h-4" /> Full File PDF
           </Button>

@@ -106,6 +106,8 @@ function serializeHospitalForClient(hospital) {
       certificates: h.features?.certificates !== false,
       reports: h.features?.reports !== false,
       patientSignup: h.features?.patientSignup !== false,
+      visitFiles: h.features?.visitFiles !== false,
+      xrayImaging: h.features?.xrayImaging !== false,
     },
     allowedPages: {
       ...Hospital.DEFAULT_ALLOWED_PAGES,

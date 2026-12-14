@@ -12,6 +12,8 @@ import { Card, Button, EmptyState, Modal, Field, Input, Select, Textarea, Number
 import { useDB, LabTest, LabResultParameter, SampleTrackingEntry, LabImage, newId, today } from '../lib/store';
 import { useHospital } from '../lib/hospital';
 import { useSettings } from '../lib/settings';
+import { useFeatures } from '../lib/features';
+import { ImagingGalleryGrid, ImagingUploader } from '../components/imaging-gallery';
 
 const testTypes = ['Blood test', 'Urine test', 'Stool test', 'Imaging'] as const;
 const testCategories: LabTest['testCategory'][] = ['CBC', 'Biochemistry', 'Urinalysis', 'Fecal', 'Culture', 'X-ray', 'Ultrasound', 'MRI', 'CT scan', 'Cytology', 'Histopathology', 'Other'];
@@ -124,6 +126,7 @@ export default function LabPage() {
   const { db, create, update, remove } = useDB();
   const { hospital } = useHospital();
   const { settings } = useSettings();
+  const { features } = useFeatures();
   const clinicName = hospital?.name || settings.clinicName || 'Crelosia Clinic';
   const clinicAddress = hospital?.address || settings.address || '';
   const vetNames = useMemo(() => {
@@ -502,6 +505,23 @@ export default function LabPage() {
                       </div>
                     )}
 
+                    {/* Uploaded X-Ray / Imaging Gallery */}
+                    {features.xrayImaging && t.images && t.images.length > 0 && (
+                      <div className="rounded-lg border border-line bg-white p-3 space-y-2">
+                        <div className="text-[11px] font-semibold text-ink/50 uppercase tracking-wide flex items-center gap-1.5">
+                          <ImageIcon className="w-3.5 h-3.5 text-plum" /> Imaging Scans ({t.images.length})
+                        </div>
+                        <ImagingGalleryGrid
+                          items={t.images.map((im) => ({
+                            id: im.id,
+                            name: im.name,
+                            url: im.url,
+                            description: im.description,
+                          }))}
+                        />
+                      </div>
+                    )}
+
                     {/* Digital signature */}
                     {t.digitallySigned && (
                       <div className="rounded-lg border border-plum/30 bg-lilac/20 p-3 flex items-center gap-2">
@@ -590,6 +610,31 @@ export default function LabPage() {
                       <Checkbox checked={form.contrastUsed} onChange={(e) => set('contrastUsed', e.target.checked)} label="Contrast used" />
                     </div>
                   </div>
+                  {features.xrayImaging && (
+                    <div className="pt-2">
+                      <ImagingUploader
+                        label="X-Ray / Ultrasound Scan Images"
+                        items={form.images.map((im) => ({
+                          id: im.id,
+                          name: im.name,
+                          url: im.url,
+                          description: im.description,
+                        }))}
+                        onChange={(next) =>
+                          setForm((f) => ({
+                            ...f,
+                            images: next.map((n) => ({
+                              id: n.id,
+                              name: n.name,
+                              url: n.url,
+                              description: n.description || '',
+                            })),
+                            imageCount: next.length,
+                          }))
+                        }
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </div>

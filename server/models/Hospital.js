@@ -58,6 +58,8 @@ const HospitalSchema = new mongoose.Schema(
       certificates: { type: Boolean, default: true },
       reports: { type: Boolean, default: true },
       patientSignup: { type: Boolean, default: true },
+      visitFiles: { type: Boolean, default: true },
+      xrayImaging: { type: Boolean, default: true },
     },
 
     allowedPages: {
