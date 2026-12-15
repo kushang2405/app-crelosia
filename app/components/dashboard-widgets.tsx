@@ -6,40 +6,60 @@ import { Clock, Pill, DollarSign, TrendingUp, Receipt, ArrowRight } from 'lucide
 import { Card, SectionTitle, Badge, AreaChartCard } from './ui';
 import type { DB } from '../lib/store';
 import { useSettings } from '../lib/settings';
+import { countsAsRevenue, invoiceTotals, localDateISO, round2 } from '../lib/helpers';
 
 type Props = { db: DB; todays: any[]; petName: (id: string) => string; ownerName: (id: string) => string };
 
-const invTotal = (i: any) =>
-  typeof i.total === 'number' && i.total > 0
-    ? i.total
-    : (i.items || []).reduce((s: number, it: any) => s + (it.qty || 1) * (it.unitPrice || 0), 0) +
-      (i.consultantCharge || 0) +
-      (i.fileCharge || 0) +
-      (i.dripperCharge || 0) +
-      (i.injectionCharge || 0) +
-      (i.surgeryCharge || 0);
-
 export function computeBI(db: DB, todays: any[]) {
-  const t = new Date().toISOString().slice(0, 10);
+  const t = localDateISO();
+  const now = new Date();
   const lowStock = db.medStock.filter((m) => m.stock <= m.reorderLevel);
-  const revenue = db.invoices.filter((i) => i.status === 'Paid').reduce((s, i) => s + invTotal(i), 0);
-  const dailyIncome = db.invoices.filter((i) => i.status === 'Paid' && i.date === t).reduce((s, i) => s + invTotal(i), 0);
-  const monthlyIncome = db.invoices.filter((i) => {
-    if (i.status !== 'Paid') return false;
-    const d = new Date(i.date);
-    const now = new Date();
-    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  }).reduce((s, i) => s + invTotal(i), 0);
-  const outstanding = db.invoices.filter((i) => i.status === 'Pending' || i.status === 'Overdue').reduce((s, i) => s + invTotal(i), 0);
-  const overdue = db.invoices.filter((i) => i.status === 'Overdue');
-  const pending = db.invoices.filter((i) => i.status === 'Pending');
+
+  let revenue = 0;
+  let dailyIncome = 0;
+  let monthlyIncome = 0;
+  let outstanding = 0;
+  const overdue: (typeof db.invoices[number] & { remainingBalance: number })[] = [];
+  const pending: (typeof db.invoices[number] & { remainingBalance: number })[] = [];
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const monthlyRevenue = months.map((m, i) => {
-    const rev = db.invoices.filter((inv) => inv.status === 'Paid' && new Date(inv.date).getMonth() === i)
-      .reduce((s, inv) => s + invTotal(inv), 0);
-    return { month: m, revenue: rev };
+  const monthlySums = Array(12).fill(0) as number[];
+
+  db.invoices.forEach((inv) => {
+    if (!countsAsRevenue(inv)) return;
+    const totals = invoiceTotals(inv);
+    revenue += totals.amountPaid;
+
+    const invDate = inv.date || '';
+    const d = new Date(invDate);
+    if (!Number.isNaN(d.getTime()) && d.getFullYear() === now.getFullYear()) {
+      monthlySums[d.getMonth()] += totals.amountPaid;
+      if (d.getMonth() === now.getMonth()) {
+        monthlyIncome += totals.amountPaid;
+      }
+    }
+    if (invDate === t) {
+      dailyIncome += totals.amountPaid;
+    }
+
+    if (totals.balance > 0) {
+      outstanding += totals.balance;
+      const withBal = { ...inv, remainingBalance: totals.balance };
+      if (inv.status === 'Overdue') overdue.push(withBal);
+      else pending.push(withBal);
+    }
   });
-  return { lowStock, revenue, dailyIncome, monthlyIncome, outstanding, overdue, pending, monthlyRevenue };
+
+  const monthlyRevenue = months.map((m, i) => ({ month: m, revenue: round2(monthlySums[i]) }));
+  return {
+    lowStock,
+    revenue: round2(revenue),
+    dailyIncome: round2(dailyIncome),
+    monthlyIncome: round2(monthlyIncome),
+    outstanding: round2(outstanding),
+    overdue,
+    pending,
+    monthlyRevenue,
+  };
 }
 
 export function TodayAppointmentsWidget({ todays, petName, ownerName }: Props) {
@@ -226,7 +246,9 @@ export function OutstandingInvoicesWidget({ overdue, pending, ownerName }: { ove
                   <div className="text-[11px] text-ink/50">{i.date}</div>
                 </div>
                 <div className="text-right">
-                  <div className="tabular-nums text-[13px] font-semibold text-ink">{settings.currencySymbol}{invTotal(i).toFixed(0)}</div>
+                  <div className="tabular-nums text-[13px] font-semibold text-ink">
+                    {settings.currencySymbol}{(typeof i.remainingBalance === 'number' ? i.remainingBalance : invoiceTotals(i).balance).toFixed(0)}
+                  </div>
                   <Badge status={i.status} />
                 </div>
               </div>

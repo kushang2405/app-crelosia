@@ -63,7 +63,7 @@ const PrescriptionSchema = new mongoose.Schema(
     examination: { type: String, default: '' },
     diagnosis: { type: String, default: '' },
     advice: { type: String, default: '' },
-    labOrders: { type: String, default: '' },
+    labOrders: { type: [String], default: [] },
     followUpDate: { type: String, default: '' },
     vitals: {
       bpSys: { type: Number, default: 0 },

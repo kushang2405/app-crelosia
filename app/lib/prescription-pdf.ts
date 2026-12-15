@@ -180,8 +180,13 @@ export function buildPrescriptionPdf(params: {
   });
 
   y += 8;
-  if (prescription.labOrders && prescription.labOrders.length > 0) {
-    addSection('Recommended Investigations / Lab Tests', prescription.labOrders.join(', '));
+  const normalizedLabOrders = Array.isArray(prescription.labOrders)
+    ? prescription.labOrders
+    : prescription.labOrders
+    ? [String(prescription.labOrders)]
+    : [];
+  if (normalizedLabOrders.length > 0) {
+    addSection('Recommended Investigations / Lab Tests', normalizedLabOrders.join(', '));
   }
   addSection('Advice & Lifestyle / Dietary Instructions', prescription.advice);
   addSection('Additional Clinical Notes', prescription.notes);

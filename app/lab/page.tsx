@@ -13,6 +13,8 @@ import { useDB, LabTest, LabResultParameter, SampleTrackingEntry, LabImage, newI
 import { useHospital } from '../lib/hospital';
 import { useSettings } from '../lib/settings';
 import { useFeatures } from '../lib/features';
+import { confirmDelete } from '../lib/helpers';
+import { DOCTOR_ROLES } from '../lib/platform';
 import { ImagingGalleryGrid, ImagingUploader } from '../components/imaging-gallery';
 
 const testTypes = ['Blood test', 'Urine test', 'Stool test', 'Imaging'] as const;
@@ -21,7 +23,6 @@ const priorities = ['Routine', 'Urgent', 'STAT'] as const;
 const statuses = ['Ordered', 'Sample collected', 'In analysis', 'Completed', 'Cancelled'] as const;
 const trackStages = ['Collected', 'Received', 'In analysis', 'Completed', 'Rejected'] as const;
 const flags = ['Normal', 'Low', 'High', 'Critical', 'N/A'] as const;
-const VET_ROLES = ['Veterinarian', 'Veterinary Nurse'];
 
 const categoryForType: Record<LabTest['testType'], LabTest['testCategory'][]> = {
   'Blood test': ['CBC', 'Biochemistry', 'Cytology', 'Culture', 'Other'],
@@ -131,7 +132,11 @@ export default function LabPage() {
   const clinicAddress = hospital?.address || settings.address || '';
   const vetNames = useMemo(() => {
     if (!db) return [] as string[];
-    return db.staff.filter((s) => VET_ROLES.includes(s.role) && s.status === 'Active').map((s) => s.name);
+    const doctors = db.staff
+      .filter((s) => ((DOCTOR_ROLES as readonly string[]).includes(s.role) || s.role === 'Veterinary Nurse') && s.status === 'Active')
+      .map((s) => s.name);
+    if (doctors.length > 0) return doctors;
+    return db.staff.filter((s) => s.status === 'Active').map((s) => s.name);
   }, [db]);
   const [open, setOpen] = useState(false);
   const [editT, setEditT] = useState<LabTest | null>(null);
@@ -264,7 +269,11 @@ export default function LabPage() {
     setEditT(null);
   };
 
-  const deleteTest = (id: string) => remove('labTests', id);
+  const deleteTest = async (id: string) => {
+    const t = db?.labTests.find((l) => l.id === id);
+    if (!(await confirmDelete(t ? `lab test "${t.testName}"` : 'this lab test'))) return;
+    await remove('labTests', id);
+  };
 
   const tabs: { key: Tab; label: string; icon: typeof FlaskConical }[] = [
     { key: 'details', label: 'Test Details', icon: ClipboardList },
@@ -582,7 +591,8 @@ export default function LabPage() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <Field label="Requested by">
                   <Select value={form.requestedBy} onChange={(e) => set('requestedBy', e.target.value)}>
-                    {vetNames.map((n) => <option key={n}>{n}</option>)}
+                    {vetNames.length === 0 && <option value="">Select clinician</option>}
+                    {vetNames.map((n) => <option key={n} value={n}>{n}</option>)}
                   </Select>
                 </Field>
                 <Field label="Date ordered"><DatePicker value={form.dateOrdered} onChange={(e) => set('dateOrdered', e.target.value)} allowPast /></Field>

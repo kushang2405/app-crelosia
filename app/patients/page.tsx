@@ -453,7 +453,7 @@ export default function PatientsPage() {
                       </div>
                       <div className="rounded-lg bg-canvas py-1.5">
                         <CreditCard className="w-3 h-3 text-ink/40 mx-auto" />
-                        <div className="text-[11px] font-medium text-ink mt-0.5">${o.creditBalance.toFixed(0)}</div>
+                        <div className="text-[11px] font-medium text-ink mt-0.5">{settings.currencySymbol}{o.creditBalance.toFixed(0)}</div>
                       </div>
                     </div>
                     <div className="mt-3 pt-3 border-t border-line text-[11px] text-ink/60 space-y-1">

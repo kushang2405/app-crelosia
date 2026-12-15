@@ -410,9 +410,11 @@ export default function BillingPage() {
     invoices.forEach((i) => {
       const t = invoiceTotals(i);
       // Estimates, drafts, cancelled documents and credit notes are not revenue.
-      if (countsAsRevenue(i)) revenue += t.total;
+      if (countsAsRevenue(i)) {
+        revenue += t.total;
+        if (t.balance > 0) outstanding += t.balance;
+      }
       collected += t.amountPaid;
-      if (t.balance > 0) outstanding += t.balance;
       if (i.status === 'Overdue') overdue += t.balance;
     });
     return { revenue, collected, outstanding, overdue };

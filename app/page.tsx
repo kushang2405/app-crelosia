@@ -9,6 +9,7 @@ import { useDB, today } from './lib/store';
 import { useAuth } from './lib/auth';
 import { useHospital } from './lib/hospital';
 import { useSettings } from './lib/settings';
+import { countsAsRevenue, invoiceTotals } from './lib/helpers';
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -19,9 +20,6 @@ const greeting = () => {
 
 const formatDate = () =>
   new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-
-const sumItems = (items: { qty: number; unitPrice: number }[]) =>
-  items.reduce((s, it) => s + it.qty * it.unitPrice, 0);
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -50,12 +48,20 @@ export default function DashboardPage() {
   const stats = useMemo(() => {
     if (!db) return null;
     const todays = db.appointments.filter((a) => a.date === t).sort((a, b) => a.time.localeCompare(b.time));
-    const paid = db.invoices.filter((i) => i.status === 'Paid');
-    const open = db.invoices.filter((i) => i.status === 'Pending' || i.status === 'Overdue');
+    let revenue = 0;
+    let pendingRev = 0;
+    db.invoices.forEach((inv) => {
+      if (!countsAsRevenue(inv)) return;
+      const totals = invoiceTotals(inv);
+      revenue += totals.amountPaid;
+      if (totals.balance > 0) {
+        pendingRev += totals.balance;
+      }
+    });
     return {
       todays,
-      revenue: paid.reduce((s, i) => s + sumItems(i.items), 0),
-      pendingRev: open.reduce((s, i) => s + sumItems(i.items), 0),
+      revenue: Math.round(revenue * 100) / 100,
+      pendingRev: Math.round(pendingRev * 100) / 100,
       lowStock: db.medStock.filter((m) => m.stock <= m.reorderLevel),
       pets: db.pets.length,
       owners: db.owners.length,

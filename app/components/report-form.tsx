@@ -163,11 +163,15 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
   }, [report, report?.logoData, hospital?.logoDataUrl, hospital?.adminName, hospital?.doctorQualification]);
 
   useEffect(() => {
-    if (!selectedPet?.birthDate) return;
-    const reportDate = new Date(`${details.date || new Date().toISOString().slice(0, 10)}T00:00:00`);
-    const age = formatPetAge(selectedPet.birthDate, reportDate);
-    setDetails((current) => ({ ...current, ageGender: age }));
-  }, [selectedPet?.birthDate, details.date]);
+    if (!selectedPet) return;
+    if (selectedPet.birthDate) {
+      const reportDate = new Date(`${details.date || new Date().toISOString().slice(0, 10)}T00:00:00`);
+      const age = formatPetAge(selectedPet.birthDate, reportDate);
+      setDetails((current) => ({ ...current, ageGender: age }));
+    } else if (!report || selectedPet.id !== report.petId) {
+      setDetails((current) => (current.ageGender ? { ...current, ageGender: '' } : current));
+    }
+  }, [selectedPet, details.date, report]);
 
   const handleOwnerChange = (newOwnerId: string) => {
     setOwnerId(newOwnerId);

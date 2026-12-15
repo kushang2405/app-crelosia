@@ -334,25 +334,37 @@ export function filterDBByBranch(db: DB | null, branch: string | null): DB | nul
   };
 }
 
+let latestSharedDb: DB | null = null;
+const dbListeners = new Set<(next: DB) => void>();
+
+function commitSharedDb(updater: (prev: DB) => DB): DB {
+  const next = updater(latestSharedDb ?? emptyDB);
+  latestSharedDb = next;
+  dbListeners.forEach((listener) => listener(next));
+  return next;
+}
+
 export function useDB() {
-  const [rawDb, setRawDb] = useState<DB | null>(null);
+  const [rawDb, setRawDb] = useState<DB | null>(() => latestSharedDb);
   const [error, setError] = useState<string | null>(null);
   const [activeBranch, setActiveBranch] = useBranchView();
 
   useEffect(() => {
+    dbListeners.add(setRawDb);
     let mounted = true;
     fetchDB()
       .then((data) => {
-        if (mounted) setRawDb(data);
+        if (mounted) commitSharedDb(() => data);
       })
       .catch((err) => {
         if (mounted) {
           setError(err.message);
-          setRawDb(emptyDB);
+          commitSharedDb((prev) => prev || emptyDB);
         }
       });
     return () => {
       mounted = false;
+      dbListeners.delete(setRawDb);
     };
   }, []);
 
@@ -361,23 +373,23 @@ export function useDB() {
       collection: C,
       item: CollectionType<C>,
     ): Promise<CollectionType<C>> => {
-      setRawDb((prev) => ({
-        ...(prev ?? emptyDB),
-        [collection]: [...(prev ?? emptyDB)[collection], item],
+      commitSharedDb((prev) => ({
+        ...prev,
+        [collection]: [...prev[collection], item],
       }));
       try {
         const created = await createItem(collection, item);
-        setRawDb((prev) => ({
-          ...(prev ?? emptyDB),
-          [collection]: (prev ?? emptyDB)[collection].map((i) =>
+        commitSharedDb((prev) => ({
+          ...prev,
+          [collection]: prev[collection].map((i) =>
             i.id === item.id ? { ...created, id: created.id } : i,
           ),
         }));
         return created;
       } catch (err) {
-        setRawDb((prev) => ({
-          ...(prev ?? emptyDB),
-          [collection]: (prev ?? emptyDB)[collection].filter((i) => i.id !== item.id),
+        commitSharedDb((prev) => ({
+          ...prev,
+          [collection]: prev[collection].filter((i) => i.id !== item.id),
         }));
         setError((err as Error).message);
         throw err;
@@ -393,8 +405,7 @@ export function useDB() {
       patch: Partial<CollectionType<C>>,
     ): Promise<void> => {
       let previous: CollectionType<C> | undefined;
-      setRawDb((prev) => {
-        const base = prev ?? emptyDB;
+      commitSharedDb((base) => {
         previous = base[collection].find((i) => i.id === id) as CollectionType<C> | undefined;
         return {
           ...base,
@@ -406,9 +417,9 @@ export function useDB() {
       } catch (err) {
         if (previous) {
           const restored = previous;
-          setRawDb((prev) => ({
-            ...(prev ?? emptyDB),
-            [collection]: (prev ?? emptyDB)[collection].map((i) => (i.id === id ? restored : i)),
+          commitSharedDb((prev) => ({
+            ...prev,
+            [collection]: prev[collection].map((i) => (i.id === id ? restored : i)),
           }));
         }
         setError((err as Error).message);
@@ -421,8 +432,7 @@ export function useDB() {
   const remove = useCallback(
     async (collection: Collection, id: string): Promise<void> => {
       let removed: { item: DB[Collection][number]; index: number } | undefined;
-      setRawDb((prev) => {
-        const base = prev ?? emptyDB;
+      commitSharedDb((base) => {
         const index = base[collection].findIndex((i) => i.id === id);
         if (index >= 0) removed = { item: base[collection][index], index };
         return {
@@ -435,8 +445,7 @@ export function useDB() {
       } catch (err) {
         if (removed) {
           const { item, index } = removed;
-          setRawDb((prev) => {
-            const base = prev ?? emptyDB;
+          commitSharedDb((base) => {
             const list = [...base[collection]] as DB[Collection];
             (list as unknown[]).splice(index, 0, item);
             return { ...base, [collection]: list };
@@ -452,7 +461,7 @@ export function useDB() {
   const refresh = useCallback(async () => {
     try {
       const data = await fetchDB();
-      setRawDb(data);
+      commitSharedDb(() => data);
     } catch (err) {
       setError((err as Error).message);
     }

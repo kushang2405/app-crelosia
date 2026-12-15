@@ -359,7 +359,7 @@ export function Modal({
                 </button>
               </div>
             </div>
-            <div className="p-5 overflow-y-auto">{children}</div>
+            <div className="p-5 pb-7 overflow-y-auto flex-1 min-h-0">{children}</div>
           </motion.div>
         </div>
       )}

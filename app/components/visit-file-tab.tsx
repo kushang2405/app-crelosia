@@ -506,7 +506,7 @@ export default function VisitFileTab({
             <div className="text-xs font-semibold text-ink flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5 text-plum" /> Vital Signs
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <Field label="Weight (kg)">
                 <NumberInput step={0.1} min={0} value={draft.weightKg} onChange={(e) => set('weightKg', e.target.value)} placeholder="12.5" />
               </Field>

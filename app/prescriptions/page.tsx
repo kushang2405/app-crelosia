@@ -306,7 +306,9 @@ export default function PrescriptionsPage() {
     setExamination(rx.examination || '');
     setDiagnosis(rx.diagnosis || '');
     setItems(rx.items && rx.items.length > 0 ? rx.items.map((it) => ({ ...it })) : [emptyItem()]);
-    setLabOrdersText((rx.labOrders || []).join(', '));
+    setLabOrdersText(
+      (Array.isArray(rx.labOrders) ? rx.labOrders : rx.labOrders ? [String(rx.labOrders)] : []).join(', '),
+    );
     setAdvice(rx.advice || '');
     setFollowUpDate(rx.followUpDate || '');
     setNotes(rx.notes || '');

@@ -213,7 +213,7 @@ export default function SettingsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
               <div>
                 <label className="block text-xs font-semibold text-ink mb-1">
-                  Signup URL Slug (e.g. <span className="font-mono text-plum">newlifepethospital</span>)
+                  Signup URL Slug (e.g. <span className="font-mono text-plum">crelosia-clinic</span>)
                 </label>
                 <input
                   value={slugDraft}
