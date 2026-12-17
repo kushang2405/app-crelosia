@@ -43,6 +43,11 @@ async function getWhatsappConfigForHospital(hospitalOrId) {
       (allowEnvFallback ? process.env.WHATSAPP_GROOMING_TEMPLATE_NAME || process.env.WHATSAPP_GROOMING_TEMPLATE : '') ||
       'grooming_pickup_ready'
     ).trim(),
+    prescriptionTemplateName: (
+      cfg.prescriptionTemplateName ||
+      (allowEnvFallback ? process.env.WHATSAPP_PRESCRIPTION_TEMPLATE_NAME || process.env.WHATSAPP_PRESCRIPTION_TEMPLATE : '') ||
+      'crelosia_prescription'
+    ).trim(),
     reportTemplateName: (
       cfg.reportTemplateName ||
       (allowEnvFallback ? process.env.WHATSAPP_REPORT_TEMPLATE_NAME || process.env.WHATSAPP_REPORT_TEMPLATE : '') ||
@@ -407,6 +412,7 @@ async function checkTemplatesStatus(waConfig = null) {
     { key: 'reminder_dynamic', name: 'appointment_reminder' },
     { key: 'vaccine_due', name: cfg.vaccineTemplateName || 'vaccine_due_reminder' },
     { key: 'grooming_pickup', name: cfg.groomingTemplateName || 'grooming_pickup_ready' },
+    { key: 'prescription', name: cfg.prescriptionTemplateName || 'crelosia_prescription' },
     { key: 'report', name: cfg.reportTemplateName || 'pet_report' },
     { key: 'certificate', name: cfg.certificateTemplateName || 'pet_certificate' },
   ];

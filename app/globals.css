@@ -169,6 +169,15 @@ button {
   -webkit-mask-image: linear-gradient(to bottom, black 82%, transparent 100%);
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* ---------- Instant Pointer-Down Feedback (§1 Kill Latency) ---------- */
 .hv-lift {
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),

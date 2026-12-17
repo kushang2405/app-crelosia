@@ -1450,7 +1450,7 @@ export function SegmentedControl({
   const reduced = useAppleReducedMotion();
   return (
     <div
-      className={`inline-flex items-center gap-1 p-1 rounded-[12px] bg-ink/[0.055] dark:bg-white/[0.08] border border-ink/[0.05] dark:border-white/[0.07] ${className}`}
+      className={`inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-[12px] bg-ink/[0.055] dark:bg-white/[0.08] border border-ink/[0.05] dark:border-white/[0.07] ${className}`}
       role="tablist"
     >
       {options.map((o) => {
@@ -1463,7 +1463,7 @@ export function SegmentedControl({
             role="tab"
             aria-selected={sel}
             onClick={() => onChange(o.value)}
-            className={`relative inline-flex items-center gap-1.5 px-3 h-7 rounded-[9px] text-xs font-semibold transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-plum/30 active:scale-[0.98]
+            className={`relative inline-flex items-center shrink-0 whitespace-nowrap gap-1.5 px-3 h-7 rounded-[9px] text-xs font-semibold transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-plum/30 active:scale-[0.98]
               ${sel ? 'text-ink' : 'text-ink/55 hover:text-ink'}`}
           >
             {sel && (

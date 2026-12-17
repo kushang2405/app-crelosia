@@ -306,7 +306,7 @@ export default function BranchesPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 mb-5 overflow-x-auto pb-1">
+      <div className="flex gap-1.5 mb-5 max-w-full overflow-x-auto no-scrollbar pb-1">
         {tabs.map((t) => (
           <button
             key={t.id}

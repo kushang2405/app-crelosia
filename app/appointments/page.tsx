@@ -158,6 +158,12 @@ export default function AppointmentsPage() {
     if (next) update('appointments', id, { status: next });
   };
 
+  const moveStatus = (id: string, status: Appointment['status']) => {
+    const a = db?.appointments.find((x) => x.id === id);
+    if (!a || a.status === status) return;
+    update('appointments', id, { status });
+  };
+
   const cancelAppt = (id: string) => update('appointments', id, { status: 'Cancelled' as const });
   const noShowAppt = (id: string) => update('appointments', id, { status: 'No-show' as const });
 
@@ -320,7 +326,7 @@ export default function AppointmentsPage() {
           </div>
 
           {/* Day view */}
-          {viewMode === 'day' && <DayView date={fmtDate(currentDate)} appts={byDate[fmtDate(currentDate)] ?? []} petName={petName} ownerName={ownerName} onDetail={setDetailAppt} onAdvance={advanceStatus} onCancel={cancelAppt} onEdit={openEdit} onDelete={deleteAppt} />}
+          {viewMode === 'day' && <DayView date={fmtDate(currentDate)} appts={byDate[fmtDate(currentDate)] ?? []} petName={petName} ownerName={ownerName} onDetail={setDetailAppt} onMoveStatus={moveStatus} onCancel={cancelAppt} onEdit={openEdit} onDelete={deleteAppt} />}
 
           {/* Week view */}
           {viewMode === 'week' && <WeekView weekStart={startOfWeek(currentDate)} byDate={byDate} petName={petName} onDetail={setDetailAppt} onBook={(d: string) => openNew(d)} />}
@@ -678,124 +684,233 @@ export default function AppointmentsPage() {
   );
 }
 
-/* ---------- Day View ---------- */
-function DayView({ date, appts, petName, ownerName, onDetail, onAdvance, onCancel, onEdit, onDelete }: {
+/* ---------- Day View (Kanban Board by Status) ---------- */
+const KANBAN_COLUMNS: {
+  key: string;
+  title: string;
+  statuses: Appointment['status'][];
+  dot: string;
+  headerBg: string;
+  cardAccent: string;
+}[] = [
+  {
+    key: 'scheduled',
+    title: 'Scheduled',
+    statuses: ['Scheduled', 'Rescheduled'],
+    dot: 'bg-plum',
+    headerBg: 'bg-lilac/40 border-plum/15',
+    cardAccent: 'border-l-plum',
+  },
+  {
+    key: 'checked-in',
+    title: 'Checked-in',
+    statuses: ['Checked-in'],
+    dot: 'bg-amber-500',
+    headerBg: 'bg-amber-50/80 border-amber-200/70',
+    cardAccent: 'border-l-amber-500',
+  },
+  {
+    key: 'in-consult',
+    title: 'In consultation',
+    statuses: ['In consultation'],
+    dot: 'bg-coral',
+    headerBg: 'bg-coral/[0.08] border-coral/20',
+    cardAccent: 'border-l-coral',
+  },
+  {
+    key: 'completed',
+    title: 'Completed',
+    statuses: ['Completed'],
+    dot: 'bg-emerald-500',
+    headerBg: 'bg-emerald-50/80 border-emerald-200/70',
+    cardAccent: 'border-l-emerald-500',
+  },
+];
+
+function DayView({ date, appts, petName, ownerName, onDetail, onMoveStatus, onCancel, onEdit, onDelete }: {
   date: string; appts: Appointment[];
   petName: (id: string) => string; ownerName: (id: string) => string;
-  onDetail: (a: Appointment) => void; onAdvance: (id: string) => void; onCancel: (id: string) => void;
+  onDetail: (a: Appointment) => void; onMoveStatus: (id: string, status: Appointment['status']) => void; onCancel: (id: string) => void;
   onEdit: (a: Appointment) => void; onDelete: (id: string) => void;
 }) {
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<string | null>(null);
+
   if (appts.length === 0) {
-    return <Card><EmptyState icon={CalendarDays} title="No appointments" hint="Book an appointment for this day." /></Card>;
+    return <Card><EmptyState icon={CalendarDays} title={`No appointments on ${date}`} hint="Book an appointment, walk-in, or emergency for this day." /></Card>;
   }
+
+  const archived = appts.filter((a) => a.status === 'Cancelled' || a.status === 'No-show');
+
   return (
-    <Card className="divide-y divide-line overflow-hidden">
-      {appts.map((a) => {
-        const next = statusFlow[a.status];
-        const actionLabel = statusActionLabel[a.status];
-        const BTIcon = bookingTypeIcon[a.bookingType] || Globe;
-        return (
-          <div key={a.id} className="group">
-            {/* Mobile Card View (< md) */}
-            <div className="block md:hidden p-4 space-y-2.5 bg-white">
-              <div className="flex items-center justify-between">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between text-[11px] text-ink/50 px-1">
+        <span>Drag &amp; drop appointment cards across columns to update status</span>
+        <span className="tabular-nums font-medium">{appts.length} total today</span>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 items-start">
+        {KANBAN_COLUMNS.map((col) => {
+          const colAppts = appts.filter((a) => col.statuses.includes(a.status));
+          const isOver = dragOverCol === col.key;
+          return (
+            <div
+              key={col.key}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (dragOverCol !== col.key) setDragOverCol(col.key);
+              }}
+              onDragLeave={() => {
+                if (dragOverCol === col.key) setDragOverCol(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const droppedId = e.dataTransfer.getData('text/plain') || dragId;
+                setDragId(null);
+                setDragOverCol(null);
+                if (droppedId) onMoveStatus(droppedId, col.statuses[0]);
+              }}
+              className={`rounded-2xl border p-3 space-y-2.5 min-h-[240px] transition-all ${
+                isOver
+                  ? 'border-plum/50 bg-lilac/35 ring-2 ring-plum/25'
+                  : 'border-line bg-canvas/55'
+              }`}
+            >
+              <div className={`flex items-center justify-between px-3 py-2 rounded-xl border ${col.headerBg}`}>
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink bg-canvas px-2.5 py-1 rounded-md border border-line">
-                    <Clock className="w-3.5 h-3.5 text-plum" /> {a.time} ({a.durationMin}m)
-                  </span>
-                  {a.tokenNumber > 0 && (
-                    <span className="text-[10px] font-mono text-ink/50 bg-canvas px-1.5 py-0.5 rounded border border-line">
-                      #{a.tokenNumber}
-                    </span>
-                  )}
+                  <span className={`w-2 h-2 rounded-full ${col.dot}`} />
+                  <span className="text-xs font-semibold text-ink">{col.title}</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-medium ${bookingTypeColor[a.bookingType] || 'bg-ink/10 text-ink/60'}`}>
-                    <BTIcon className="w-2.5 h-2.5" /> {a.bookingType}
-                  </span>
-                  <Badge status={a.status} />
-                </div>
+                <span className="tabular-nums min-w-[22px] h-5 px-1.5 rounded-full bg-surface text-ink/70 border border-line text-[11px] font-semibold flex items-center justify-center">
+                  {colAppts.length}
+                </span>
               </div>
 
-              <div className="cursor-pointer" onClick={() => onDetail(a)}>
-                <div className="text-base font-semibold text-ink flex items-center gap-2">
-                  {petName(a.petId)}
-                  <span className="text-xs font-normal text-ink/50">· {a.service}</span>
-                  {a.followUpReminder && <Bell className="w-3.5 h-3.5 text-amber-500" />}
+              {colAppts.length === 0 ? (
+                <div className={`rounded-xl border border-dashed py-8 px-3 text-center text-[11px] transition-colors ${
+                  isOver ? 'border-plum/45 text-plum font-medium bg-surface/60' : 'border-ink/[0.1] text-ink/40'
+                }`}>
+                  {isOver ? `Drop to mark ${col.title}` : `No ${col.title.toLowerCase()} patients`}
                 </div>
-                <div className="text-xs text-ink/60 mt-0.5">
-                  Owner: <span className="font-medium text-ink/80">{ownerName(a.ownerId)}</span>
-                </div>
-              </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {colAppts.map((a) => {
+                    const BTIcon = bookingTypeIcon[a.bookingType] || Globe;
+                    const isDragging = dragId === a.id;
+                    return (
+                      <div
+                        key={a.id}
+                        draggable
+                        onDragStart={(e) => {
+                          setDragId(a.id);
+                          e.dataTransfer.setData('text/plain', a.id);
+                          e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragEnd={() => {
+                          setDragId(null);
+                          setDragOverCol(null);
+                        }}
+                        className={`cursor-grab active:cursor-grabbing transition-all ${
+                          isDragging ? 'opacity-45 scale-[0.98]' : ''
+                        }`}
+                      >
+                        <Card
+                          className={`p-3 border-l-[3px] ${col.cardAccent} hover:shadow-apple-sm transition-shadow space-y-2.5`}
+                        >
+                          <div className="flex items-center justify-between gap-1.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ink bg-canvas px-2 py-0.5 rounded-md border border-line tabular-nums">
+                                <Clock className="w-3 h-3 text-plum" /> {a.time}
+                              </span>
+                              <span className="text-[10px] text-ink/45">{a.durationMin}m</span>
+                              {a.tokenNumber > 0 && (
+                                <span className="text-[10px] font-mono font-semibold text-plum bg-lilac/70 px-1.5 py-0.5 rounded">
+                                  #{a.tokenNumber}
+                                </span>
+                              )}
+                            </div>
+                            <span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full font-medium ${bookingTypeColor[a.bookingType] || 'bg-ink/10 text-ink/60'}`}>
+                              <BTIcon className="w-2.5 h-2.5" /> {a.bookingType}
+                            </span>
+                          </div>
 
-              <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-line/60">
-                <div>
-                  {next && actionLabel && (
-                    <Button size="sm" variant="outline" onClick={() => onAdvance(a.id)}>
-                      {a.status === 'Scheduled' ? <UserCheck className="w-4 h-4 mr-1 text-plum" /> : a.status === 'Checked-in' ? <Stethoscope className="w-4 h-4 mr-1 text-plum" /> : <CheckCircle2 className="w-4 h-4 mr-1 text-emerald-600" />}
-                      {actionLabel}
-                    </Button>
-                  )}
+                          <button
+                            type="button"
+                            onClick={() => onDetail(a)}
+                            className="w-full text-left group"
+                          >
+                            <div className="text-[13.5px] font-semibold text-ink group-hover:text-plum transition-colors flex items-center gap-1.5">
+                              <span className="truncate">{petName(a.petId)}</span>
+                              {a.followUpReminder && <Bell className="w-3 h-3 text-amber-500 shrink-0" />}
+                            </div>
+                            <div className="text-[11px] text-ink/55 truncate mt-0.5">
+                              {ownerName(a.ownerId)} · {a.service}
+                            </div>
+                          </button>
+
+                          <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-line/70">
+                            <span className="text-[10px] text-ink/40 font-medium">Drag to move</span>
+                            <div className="flex items-center gap-0.5">
+                              {a.status !== 'Completed' && a.status !== 'Cancelled' && (
+                                <button
+                                  onClick={() => onCancel(a.id)}
+                                  className="w-7 h-7 rounded-lg hover:bg-coral/10 text-ink/40 hover:text-coral flex items-center justify-center transition-colors"
+                                  title="Cancel"
+                                >
+                                  <XCircle className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              <button
+                                onClick={() => onEdit(a)}
+                                className="w-7 h-7 rounded-lg hover:bg-canvas text-ink/40 hover:text-ink flex items-center justify-center transition-colors"
+                                title="Edit"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => onDelete(a.id)}
+                                className="w-7 h-7 rounded-lg hover:bg-coral/10 text-ink/40 hover:text-coral flex items-center justify-center transition-colors"
+                                title="Delete"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </Card>
+                      </div>
+                    );
+                  })}
                 </div>
-                <div className="flex items-center gap-1">
-                  {a.status !== 'Completed' && a.status !== 'Cancelled' && (
-                    <button onClick={() => onCancel(a.id)} className="w-8 h-8 rounded-lg hover:bg-coral/10 text-ink/40 hover:text-coral flex items-center justify-center transition-colors" title="Cancel">
-                      <XCircle className="w-4 h-4" />
-                    </button>
-                  )}
-                  <button onClick={() => onEdit(a)} className="w-8 h-8 rounded-lg hover:bg-canvas text-ink/40 hover:text-ink flex items-center justify-center transition-colors" title="Edit">
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-                  <button onClick={() => onDelete(a.id)} className="w-8 h-8 rounded-lg hover:bg-coral/10 text-ink/40 hover:text-coral flex items-center justify-center transition-colors" title="Delete">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+              )}
             </div>
+          );
+        })}
+      </div>
 
-            {/* Desktop Row View (>= md) */}
-            <div className="hidden md:flex items-center gap-4 px-4 py-3 hover:bg-canvas/30 transition-colors">
-              <button onClick={() => onDetail(a)} className="flex flex-col items-center w-14 shrink-0 text-left">
-                <Clock className="w-3.5 h-3.5 text-ink/40" />
-                <span className="text-sm font-semibold text-ink mt-0.5">{a.time}</span>
-                <span className="text-[10px] text-ink/40">{a.durationMin}min</span>
-              </button>
-              <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onDetail(a)}>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-ink">{petName(a.petId)} · {a.service}</span>
-                  <span className={`inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full font-medium ${bookingTypeColor[a.bookingType] || 'bg-ink/10 text-ink/60'}`}>
-                    <BTIcon className="w-2.5 h-2.5" /> {a.bookingType}
-                  </span>
-                  {a.followUpReminder && <Bell className="w-3 h-3 text-amber-500" />}
-                </div>
-                <div className="text-[11px] text-ink/50">{ownerName(a.ownerId)}</div>
-              </div>
-              {a.tokenNumber > 0 && <span className="text-[10px] text-ink/40 font-mono">#{a.tokenNumber}</span>}
-              <Badge status={a.status} />
-              <div className="flex items-center gap-1 transition-opacity">
-                {next && actionLabel && (
-                  <Button size="sm" variant="outline" onClick={() => onAdvance(a.id)}>
-                    {a.status === 'Scheduled' ? <UserCheck className="w-5 h-5" /> : a.status === 'Checked-in' ? <Stethoscope className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
-                    {actionLabel}
-                  </Button>
-                )}
-                {a.status !== 'Completed' && a.status !== 'Cancelled' && (
-                  <button onClick={() => onCancel(a.id)} className="w-8 h-8 rounded-lg hover:bg-coral/10 text-ink/40 hover:text-coral flex items-center justify-center transition-colors" title="Cancel">
-                    <XCircle className="w-4 h-4" />
-                  </button>
-                )}
-                <button onClick={() => onEdit(a)} className="w-8 h-8 rounded-lg hover:bg-canvas text-ink/40 hover:text-ink flex items-center justify-center transition-colors" title="Edit">
-                  <Edit2 className="w-4 h-4" />
-                </button>
-                <button onClick={() => onDelete(a.id)} className="w-8 h-8 rounded-lg hover:bg-coral/10 text-ink/40 hover:text-coral flex items-center justify-center transition-colors" title="Delete">
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+      {archived.length > 0 && (
+        <Card className="p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-ink/50 mb-2">
+            Cancelled / No-show ({archived.length})
           </div>
-        );
-      })}
-    </Card>
+          <div className="flex flex-wrap gap-2">
+            {archived.map((a) => (
+              <div key={a.id} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-canvas border border-line text-xs">
+                <button type="button" onClick={() => onDetail(a)} className="font-medium text-ink hover:text-plum">
+                  {a.time} · {petName(a.petId)}
+                </button>
+                <Badge status={a.status} />
+                <button onClick={() => onEdit(a)} className="text-ink/40 hover:text-ink" title="Edit">
+                  <Edit2 className="w-3 h-3" />
+                </button>
+                <button onClick={() => onDelete(a.id)} className="text-ink/40 hover:text-coral" title="Delete">
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
   );
 }
 

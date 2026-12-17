@@ -4,14 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { jsPDF } from 'jspdf';
 import {
-  LayoutDashboard, CalendarDays, PawPrint, FileText, Award, Plus, LogOut,
-  Clock, ShieldAlert, FileDown, CheckCircle2, AlertCircle, Edit2, X,
-  KeyRound, Stethoscope, CalendarPlus, Building2, Download,
+  LayoutDashboard, CalendarDays, PawPrint, FileText, Award, Plus,
+  Clock, ShieldAlert, FileDown, CheckCircle2, AlertCircle, Edit2,
+  Stethoscope, CalendarPlus, Download,
 } from 'lucide-react';
 import {
   Card, Badge, Button, EmptyState, Modal, Field, Input, Select, DateInput, NumberInput, Textarea, StatCard,
 } from '../components/ui';
-import { CrelosiaIcon } from '../components/crelosia-logo';
+import PortalShell, { type PortalNavItem } from '../components/PortalShell';
 import { authFetch, changePassword, logout, useAuth } from '../lib/auth';
 import { type HospitalProfile } from '../lib/hospital';
 import { useSettings, formatDate } from '../lib/settings';
@@ -605,138 +605,380 @@ export default function PatientPortalPage() {
     .filter((a) => a.date < today || ['Cancelled', 'No-show', 'Completed'].includes(a.status))
     .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
 
-  const tabs: Array<{ id: PortalTab; label: string; icon: typeof LayoutDashboard }> = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'appointments', label: 'Appointments & Book', icon: CalendarDays },
-    { id: 'pets', label: isHuman ? 'Profile' : `My Pets (${pets.length})`, icon: PawPrint },
-    { id: 'reports', label: `Reports & Rx (${labTests.length + reports.length + prescriptions.length})`, icon: FileText },
-    { id: 'certificates', label: `Certificates (${certificates.length})`, icon: Award },
+  const navItems: PortalNavItem<PortalTab>[] = [
+    { id: 'dashboard', label: 'Dashboard', section: 'Overview', icon: LayoutDashboard },
+    { id: 'appointments', label: 'Appointments & Book', section: 'Care & Visits', icon: CalendarDays, badge: upcomingAppts.length },
+    { id: 'pets', label: isHuman ? 'Patient Profile' : 'My Pets', section: 'Care & Visits', icon: PawPrint, badge: pets.length },
+    { id: 'reports', label: 'Reports & Rx', section: 'Medical Records', icon: FileText, badge: labTests.length + reports.length + prescriptions.length },
+    { id: 'certificates', label: 'Certificates', section: 'Medical Records', icon: Award, badge: certificates.length },
   ];
 
+  const sectionMeta: Record<PortalTab, { title: string; subtitle: string }> = {
+    dashboard: {
+      title: 'Dashboard',
+      subtitle: isHuman ? 'Overview of your upcoming visits, health summary, and clinical files.' : 'Overview of upcoming visits, pet health alerts, and clinical records.',
+    },
+    appointments: {
+      title: 'Appointments & Booking',
+      subtitle: 'Book open clinic slots or track your upcoming and past consultations.',
+    },
+    pets: {
+      title: isHuman ? 'Patient Profile' : 'My Registered Pets',
+      subtitle: 'Manage profiles, allergies, medical conditions, and history PDFs.',
+    },
+    reports: {
+      title: 'Reports & Prescriptions',
+      subtitle: 'Access diagnostic lab reports and prescriptions with PDF downloads.',
+    },
+    certificates: {
+      title: 'Issued Certificates',
+      subtitle: 'Download official medical and vaccination certificates.',
+    },
+  };
+
   return (
-    <div className="min-h-screen bg-canvas flex flex-col">
-      {/* Portal Top Header */}
-      <header className="sticky top-0 z-30 apple-glass border-b border-ink/[0.06] dark:border-white/[0.08] px-4 md:px-8 h-16 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          {hospital.logoDataUrl ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={hospital.logoDataUrl} alt={hospital.name} className="w-9 h-9 rounded-xl object-contain border border-ink/[0.08] bg-white p-0.5 shrink-0 shadow-apple-sm" />
-          ) : (
-            <CrelosiaIcon className="w-9 h-9 shrink-0" />
-          )}
-          <div className="min-w-0">
-            <div className="text-[14.5px] font-semibold tracking-[-0.01em] text-ink truncate">{hospital.name}</div>
-            <div className="text-[11px] text-ink/50 flex items-center gap-1.5 truncate">
-              <Building2 className="w-3 h-3 shrink-0" />
-              <span>Patient Portal</span>
-              {owner.customerId && <span className="font-mono">· {owner.customerId}</span>}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="hidden sm:block text-right mr-2">
-            <div className="text-xs font-semibold text-ink">{owner.name}</div>
-            <div className="text-[11px] text-ink/50">{owner.email}</div>
-          </div>
-          <Button size="sm" variant="outline" onClick={() => setPwOpen(true)}>
-            <KeyRound className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Password</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => { logout(); router.replace('/login'); }}
-            className="text-coral hover:bg-coral/10"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Sign Out</span>
-          </Button>
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-8 py-6 space-y-5">
-        {toast && (
-          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-            <span>{toast}</span>
-          </div>
-        )}
-
-        {error && (
-          <div className="flex items-center gap-2 text-xs font-medium text-coral bg-coral/10 border border-coral/25 rounded-xl px-4 py-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* Navigation Pills */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1 p-1 bg-ink/[0.055] dark:bg-white/[0.07] border border-ink/[0.05] dark:border-white/[0.06] rounded-[14px]">
-            {tabs.map((t) => {
-              const Icon = t.icon;
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => setTab(t.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
-                    active
-                      ? 'bg-surface text-ink shadow-apple-sm border border-ink/[0.04]'
-                      : 'text-ink/60 hover:text-ink'
-                  }`}
-                >
-                  <Icon className={`w-3.5 h-3.5 ${active ? 'text-plum' : 'text-ink/50'}`} />
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {!isHuman && (
-              <Button size="sm" variant="outline" onClick={openNewPetModal}>
-                <Plus className="w-3.5 h-3.5" /> Add Pet
-              </Button>
-            )}
-            <Button size="sm" onClick={() => openBookModal()} disabled={!data.bookingConfig.enabled}>
-              <CalendarPlus className="w-3.5 h-3.5" /> Book Appointment
+    <PortalShell
+      items={navItems}
+      activeId={tab}
+      onSelect={setTab}
+      title={sectionMeta[tab].title}
+      subtitle={sectionMeta[tab].subtitle}
+      hospital={hospital}
+      owner={owner}
+      onPasswordChange={() => setPwOpen(true)}
+      onLogout={() => { logout(); router.replace('/login'); }}
+      headerActions={
+        <>
+          {!isHuman && (
+            <Button size="sm" variant="outline" onClick={openNewPetModal}>
+              <Plus className="w-3.5 h-3.5" /> Add Pet
             </Button>
+          )}
+          <Button size="sm" onClick={() => openBookModal()} disabled={!data.bookingConfig.enabled}>
+            <CalendarPlus className="w-3.5 h-3.5" /> Book Appointment
+          </Button>
+        </>
+      }
+    >
+      {toast && (
+        <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {error && (
+        <div className="flex items-center gap-2 text-xs font-medium text-coral bg-coral/10 border border-coral/25 rounded-xl px-4 py-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* ── DASHBOARD SECTION ── */}
+      {tab === 'dashboard' && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <StatCard icon={PawPrint} label={isHuman ? 'Profiles' : 'My Pets'} value={pets.length} sub="registered" tone="plum" />
+            <StatCard icon={CalendarDays} label="Upcoming Visits" value={upcomingAppts.length} sub="scheduled" tone="sky" />
+            <StatCard icon={FileText} label="Reports & Rx" value={labTests.length + reports.length + prescriptions.length} sub="clinical files" tone="coral" />
+            <StatCard icon={Award} label="Certificates" value={certificates.length} sub="issued" tone="amber" />
+          </div>
+
+          <div className="space-y-5">
+            {/* Next Appointments */}
+            <Card className="overflow-hidden p-0">
+              <div className="px-5 py-3 border-b border-line flex items-center justify-between">
+                <h2 className="text-sm font-bold text-ink">Upcoming Appointments</h2>
+                <Button size="sm" variant="ghost" onClick={() => setTab('appointments')}>View All</Button>
+              </div>
+              {upcomingAppts.length === 0 ? (
+                <div className="p-6">
+                  <EmptyState
+                    icon={CalendarDays}
+                    title="No upcoming appointments"
+                    action={
+                      data.bookingConfig.enabled ? (
+                        <Button size="sm" onClick={() => openBookModal()}>
+                          <CalendarPlus className="w-3.5 h-3.5" /> Book Now
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                </div>
+              ) : (
+                <>
+                  {/* Mobile Cards (< md) */}
+                  <div className="md:hidden divide-y divide-line">
+                    {upcomingAppts.slice(0, 5).map((a) => {
+                      const p = petById(a.petId);
+                      return (
+                        <div key={a.id} className="p-4 space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="font-semibold text-sm text-ink">{formatDate(a.date, settings)}</div>
+                              <div className="text-xs font-semibold text-plum mt-0.5">{a.time || '—'}</div>
+                            </div>
+                            <Badge status={a.status} />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                              <span className="text-ink/40 text-[10px] block uppercase font-medium">{isHuman ? 'Patient' : 'Pet'}</span>
+                              <span className="font-medium text-ink/85 truncate block">{p?.name || 'Pet'}</span>
+                            </div>
+                            <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                              <span className="text-ink/40 text-[10px] block uppercase font-medium">Doctor</span>
+                              <span className="font-medium text-ink/80 truncate block">{a.vet || 'Assigned Doctor'}</span>
+                            </div>
+                          </div>
+                          <div className="bg-canvas/60 px-2.5 py-2 rounded-lg border border-line/50 text-xs flex items-center justify-between gap-2">
+                            <span className="text-ink/50 font-medium">Service:</span>
+                            <span className="font-semibold text-ink truncate">{a.service || 'Consultation'}</span>
+                          </div>
+                          {a.status === 'Scheduled' && (
+                            <div className="flex justify-end pt-1">
+                              <Button size="sm" variant="ghost" onClick={() => handleCancelAppt(a)} className="text-coral">
+                                Cancel
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Table (>= md) */}
+                  <div className="overflow-x-auto hidden md:block">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-line bg-canvas/60 text-left text-[11px] font-semibold uppercase tracking-wide text-ink/55">
+                          <th className="py-2.5 px-4">Date &amp; Slot</th>
+                          <th className="py-2.5 px-3">{isHuman ? 'Patient' : 'Pet'}</th>
+                          <th className="py-2.5 px-3">Service</th>
+                          <th className="py-2.5 px-3">Doctor</th>
+                          <th className="py-2.5 px-3">Status</th>
+                          <th className="py-2.5 px-4 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {upcomingAppts.slice(0, 5).map((a) => {
+                          const p = petById(a.petId);
+                          return (
+                            <tr key={a.id} className="hover:bg-canvas/50">
+                              <td className="py-3 px-4 whitespace-nowrap">
+                                <span className="font-semibold text-ink">{formatDate(a.date, settings)}</span>
+                                <span className="ml-2 text-xs font-semibold text-plum">{a.time}</span>
+                              </td>
+                              <td className="py-3 px-3 font-medium text-ink">{p?.name || 'Pet'}</td>
+                              <td className="py-3 px-3 text-xs text-ink/80">{a.service || 'Consultation'}</td>
+                              <td className="py-3 px-3 text-xs text-ink/60">{a.vet || 'Assigned Doctor'}</td>
+                              <td className="py-3 px-3"><Badge status={a.status} /></td>
+                              <td className="py-3 px-4 text-right">
+                                {a.status === 'Scheduled' && (
+                                  <Button size="sm" variant="ghost" onClick={() => handleCancelAppt(a)} className="text-coral">
+                                    Cancel
+                                  </Button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </Card>
+
+            {/* My Pets & Allergy Summary */}
+            <Card className="overflow-hidden p-0">
+              <div className="px-5 py-3 border-b border-line flex items-center justify-between">
+                <h2 className="text-sm font-bold text-ink">{isHuman ? 'Patient Summary' : 'My Pets & Health Alerts'}</h2>
+                {!isHuman && (
+                  <Button size="sm" variant="ghost" onClick={openNewPetModal}>+ Add Pet</Button>
+                )}
+              </div>
+              {pets.length === 0 ? (
+                <div className="p-6"><EmptyState icon={PawPrint} title="No pets registered yet" /></div>
+              ) : (
+                <>
+                  {/* Mobile Cards (< md) */}
+                  <div className="md:hidden divide-y divide-line">
+                    {pets.map((p) => {
+                      const hasAllergy = p.allergies && !['none', 'none known', 'no', 'nil', '-'].includes(p.allergies.toLowerCase().trim());
+                      return (
+                        <div key={p.id} className="p-4 space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="font-bold text-sm text-ink">{p.name}</div>
+                              <div className="text-xs text-ink/60 mt-0.5">
+                                {isHuman ? `${p.gender || '—'} · ${p.birthDate || '—'}` : `${p.species}${p.breed ? ` (${p.breed})` : ''}`}
+                              </div>
+                            </div>
+                            <span className="text-xs font-semibold text-ink bg-canvas px-2.5 py-1 rounded-lg border border-line/60">
+                              {p.weightKg ? `${p.weightKg} kg` : '—'}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                              <span className="text-ink/40 text-[10px] block uppercase font-medium">Allergies</span>
+                              {hasAllergy ? (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 mt-0.5">
+                                  <ShieldAlert className="w-3 h-3 shrink-0" /> {p.allergies}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-ink/55">None</span>
+                              )}
+                            </div>
+                            <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                              <span className="text-ink/40 text-[10px] block uppercase font-medium">Conditions</span>
+                              <span className="font-medium text-ink/75 truncate block">{p.conditions || p.chronicDiseases || '—'}</span>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
+                            <Button size="sm" variant="outline" onClick={() => openBookModal(p.id)}>Book</Button>
+                            {scopedDbForPdf && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => downloadPatientHistoryPdf({ pet: p, owner, db: scopedDbForPdf, hospital, settings })}
+                              >
+                                <FileDown className="w-3.5 h-3.5 text-plum" /> History PDF
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Table (>= md) */}
+                  <div className="overflow-x-auto hidden md:block">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-line bg-canvas/60 text-left text-[11px] font-semibold uppercase tracking-wide text-ink/55">
+                          <th className="py-2.5 px-4">{isHuman ? 'Patient' : 'Pet Name'}</th>
+                          <th className="py-2.5 px-3">{isHuman ? 'Gender / DOB' : 'Species & Breed'}</th>
+                          <th className="py-2.5 px-3">Weight</th>
+                          <th className="py-2.5 px-3">Allergies</th>
+                          <th className="py-2.5 px-3">Conditions</th>
+                          <th className="py-2.5 px-4 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {pets.map((p) => {
+                          const hasAllergy = p.allergies && !['none', 'none known', 'no', 'nil', '-'].includes(p.allergies.toLowerCase().trim());
+                          return (
+                            <tr key={p.id} className="hover:bg-canvas/50">
+                              <td className="py-3 px-4 font-bold text-ink">{p.name}</td>
+                              <td className="py-3 px-3 text-xs text-ink/70">
+                                {isHuman ? `${p.gender || '—'} · ${p.birthDate || '—'}` : `${p.species}${p.breed ? ` (${p.breed})` : ''}`}
+                              </td>
+                              <td className="py-3 px-3 text-xs font-medium text-ink">{p.weightKg ? `${p.weightKg} kg` : '—'}</td>
+                              <td className="py-3 px-3">
+                                {hasAllergy ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700">
+                                    <ShieldAlert className="w-3 h-3" /> {p.allergies}
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-ink/45">None</span>
+                                )}
+                              </td>
+                              <td className="py-3 px-3 text-xs text-ink/65">{p.conditions || p.chronicDiseases || '—'}</td>
+                              <td className="py-3 px-4 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <Button size="sm" variant="outline" onClick={() => openBookModal(p.id)}>Book</Button>
+                                  {scopedDbForPdf && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => downloadPatientHistoryPdf({ pet: p, owner, db: scopedDbForPdf, hospital, settings })}
+                                    >
+                                      <FileDown className="w-3.5 h-3.5 text-plum" /> History PDF
+                                    </Button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </Card>
           </div>
         </div>
+      )}
 
-        {/* ── DASHBOARD TAB ── */}
-        {tab === 'dashboard' && (
-          <div className="space-y-5">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <StatCard icon={PawPrint} label={isHuman ? 'Profiles' : 'My Pets'} value={pets.length} sub="registered" tone="plum" />
-              <StatCard icon={CalendarDays} label="Upcoming Visits" value={upcomingAppts.length} sub="scheduled" tone="sky" />
-              <StatCard icon={FileText} label="Reports & Rx" value={labTests.length + reports.length + prescriptions.length} sub="clinical files" tone="coral" />
-              <StatCard icon={Award} label="Certificates" value={certificates.length} sub="issued" tone="amber" />
+      {/* ── APPOINTMENTS SECTION ── */}
+      {tab === 'appointments' && (
+        <div className="space-y-5">
+          <Card className="p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-bold text-ink">Online Appointment Booking</h2>
+              <p className="text-xs text-ink/55 mt-0.5">
+                {data.bookingConfig.enabled
+                  ? 'Book current or upcoming appointment slots directly from clinic-approved times.'
+                  : 'Online self-booking is currently paused by this clinic. Please contact the clinic desk.'}
+              </p>
             </div>
+            <Button onClick={() => openBookModal()} disabled={!data.bookingConfig.enabled}>
+              <CalendarPlus className="w-4 h-4" /> Book New Appointment
+            </Button>
+          </Card>
 
-            <div className="space-y-5">
-              {/* Next Appointments Table */}
-              <Card className="overflow-x-auto p-0">
-                <div className="px-5 py-3 border-b border-line flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-ink">Upcoming Appointments</h2>
-                  <Button size="sm" variant="ghost" onClick={() => setTab('appointments')}>View All</Button>
+          <Card className="overflow-hidden p-0">
+            <div className="px-5 py-3 border-b border-line font-bold text-sm text-ink">
+              My Appointments ({appointments.length})
+            </div>
+            {appointments.length === 0 ? (
+              <div className="p-8">
+                <EmptyState icon={CalendarDays} title="No appointments booked yet" />
+              </div>
+            ) : (
+              <>
+                {/* Mobile Cards (< md) */}
+                <div className="md:hidden divide-y divide-line">
+                  {[...upcomingAppts, ...pastAppts].map((a) => {
+                    const p = petById(a.petId);
+                    return (
+                      <div key={a.id} className="p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-semibold text-sm text-ink">{formatDate(a.date, settings)}</div>
+                            <div className="text-xs font-semibold text-plum mt-0.5">{a.time || '—'}</div>
+                          </div>
+                          <Badge status={a.status} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                            <span className="text-ink/40 text-[10px] block uppercase font-medium">{isHuman ? 'Patient' : 'Pet'}</span>
+                            <span className="font-medium text-ink/85 truncate block">{p?.name || '—'}</span>
+                          </div>
+                          <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                            <span className="text-ink/40 text-[10px] block uppercase font-medium">Doctor</span>
+                            <span className="font-medium text-ink/80 truncate block">{a.vet || 'Assigned Doctor'}</span>
+                          </div>
+                        </div>
+                        <div className="bg-canvas/60 p-2.5 rounded-lg border border-line/50 text-xs space-y-0.5">
+                          <div className="font-semibold text-ink">{a.service || 'Consultation'}</div>
+                          {a.reason && <div className="text-ink/55">{a.reason}</div>}
+                        </div>
+                        {a.status === 'Scheduled' && a.date >= today && (
+                          <div className="flex justify-end pt-1">
+                            <Button size="sm" variant="ghost" onClick={() => handleCancelAppt(a)} className="text-coral">
+                              Cancel
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-                {upcomingAppts.length === 0 ? (
-                  <div className="p-6">
-                    <EmptyState
-                      icon={CalendarDays}
-                      title="No upcoming appointments"
-                      action={
-                        data.bookingConfig.enabled ? (
-                          <Button size="sm" onClick={() => openBookModal()}>
-                            <CalendarPlus className="w-3.5 h-3.5" /> Book Now
-                          </Button>
-                        ) : undefined
-                      }
-                    />
-                  </div>
-                ) : (
+
+                {/* Desktop Table (>= md) */}
+                <div className="overflow-x-auto hidden md:block">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-line bg-canvas/60 text-left text-[11px] font-semibold uppercase tracking-wide text-ink/55">
@@ -749,20 +991,25 @@ export default function PatientPortalPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
-                      {upcomingAppts.slice(0, 5).map((a) => {
+                      {[...upcomingAppts, ...pastAppts].map((a) => {
                         const p = petById(a.petId);
                         return (
                           <tr key={a.id} className="hover:bg-canvas/50">
                             <td className="py-3 px-4 whitespace-nowrap">
-                              <span className="font-semibold text-ink">{formatDate(a.date, settings)}</span>
-                              <span className="ml-2 text-xs font-semibold text-plum">{a.time}</span>
+                              <div className="font-semibold text-ink">{formatDate(a.date, settings)}</div>
+                              <div className="text-xs text-plum font-medium">{a.time || '—'}</div>
                             </td>
-                            <td className="py-3 px-3 font-medium text-ink">{p?.name || 'Pet'}</td>
-                            <td className="py-3 px-3 text-xs text-ink/80">{a.service || 'Consultation'}</td>
-                            <td className="py-3 px-3 text-xs text-ink/60">{a.vet || 'Assigned Doctor'}</td>
-                            <td className="py-3 px-3"><Badge status={a.status} /></td>
+                            <td className="py-3 px-3 font-medium text-ink">{p?.name || '—'}</td>
+                            <td className="py-3 px-3">
+                              <div className="text-ink">{a.service || 'Consultation'}</div>
+                              {a.reason && <div className="text-xs text-ink/50">{a.reason}</div>}
+                            </td>
+                            <td className="py-3 px-3 text-xs text-ink/70">{a.vet || 'Assigned Doctor'}</td>
+                            <td className="py-3 px-3">
+                              <Badge status={a.status} />
+                            </td>
                             <td className="py-3 px-4 text-right">
-                              {a.status === 'Scheduled' && (
+                              {a.status === 'Scheduled' && a.date >= today && (
                                 <Button size="sm" variant="ghost" onClick={() => handleCancelAppt(a)} className="text-coral">
                                   Cancel
                                 </Button>
@@ -773,167 +1020,126 @@ export default function PatientPortalPage() {
                       })}
                     </tbody>
                   </table>
-                )}
-              </Card>
-
-              {/* My Pets & Allergy Summary Table */}
-              <Card className="overflow-x-auto p-0">
-                <div className="px-5 py-3 border-b border-line flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-ink">{isHuman ? 'Patient Summary' : 'My Pets & Health Alerts'}</h2>
-                  {!isHuman && (
-                    <Button size="sm" variant="ghost" onClick={openNewPetModal}>+ Add Pet</Button>
-                  )}
                 </div>
-                {pets.length === 0 ? (
-                  <div className="p-6"><EmptyState icon={PawPrint} title="No pets registered yet" /></div>
-                ) : (
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-line bg-canvas/60 text-left text-[11px] font-semibold uppercase tracking-wide text-ink/55">
-                        <th className="py-2.5 px-4">{isHuman ? 'Patient' : 'Pet Name'}</th>
-                        <th className="py-2.5 px-3">{isHuman ? 'Gender / DOB' : 'Species & Breed'}</th>
-                        <th className="py-2.5 px-3">Weight</th>
-                        <th className="py-2.5 px-3">Allergies</th>
-                        <th className="py-2.5 px-3">Conditions</th>
-                        <th className="py-2.5 px-4 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line">
-                      {pets.map((p) => {
-                        const hasAllergy = p.allergies && !['none', 'none known', 'no', 'nil', '-'].includes(p.allergies.toLowerCase().trim());
-                        return (
-                          <tr key={p.id} className="hover:bg-canvas/50">
-                            <td className="py-3 px-4 font-bold text-ink">{p.name}</td>
-                            <td className="py-3 px-3 text-xs text-ink/70">
-                              {isHuman ? `${p.gender || '—'} · ${p.birthDate || '—'}` : `${p.species}${p.breed ? ` (${p.breed})` : ''}`}
-                            </td>
-                            <td className="py-3 px-3 text-xs font-medium text-ink">{p.weightKg ? `${p.weightKg} kg` : '—'}</td>
-                            <td className="py-3 px-3">
-                              {hasAllergy ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700">
-                                  <ShieldAlert className="w-3 h-3" /> {p.allergies}
-                                </span>
-                              ) : (
-                                <span className="text-xs text-ink/45">None</span>
-                              )}
-                            </td>
-                            <td className="py-3 px-3 text-xs text-ink/65">{p.conditions || p.chronicDiseases || '—'}</td>
-                            <td className="py-3 px-4 text-right">
-                              <div className="inline-flex items-center gap-1.5">
-                                <Button size="sm" variant="outline" onClick={() => openBookModal(p.id)}>Book</Button>
-                                {scopedDbForPdf && (
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => downloadPatientHistoryPdf({ pet: p, owner, db: scopedDbForPdf, hospital, settings })}
-                                  >
-                                    <FileDown className="w-3.5 h-3.5 text-plum" /> History PDF
-                                  </Button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )}
-              </Card>
-            </div>
-          </div>
-        )}
+              </>
+            )}
+          </Card>
+        </div>
+      )}
 
-        {/* ── APPOINTMENTS TAB ── */}
-        {tab === 'appointments' && (
-          <div className="space-y-5">
-            <Card className="p-5 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-base font-bold text-ink">Online Appointment Booking</h2>
-                <p className="text-xs text-ink/55 mt-0.5">
-                  {data.bookingConfig.enabled
-                    ? 'Book current or upcoming appointment slots directly from clinic-approved times.'
-                    : 'Online self-booking is currently paused by this clinic. Please contact the clinic desk.'}
-                </p>
-              </div>
-              <Button onClick={() => openBookModal()} disabled={!data.bookingConfig.enabled}>
-                <CalendarPlus className="w-4 h-4" /> Book New Appointment
+      {/* ── MY PETS SECTION ── */}
+      {tab === 'pets' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-ink">{isHuman ? 'Patient Profile' : 'Registered Pets'}</h2>
+              <p className="text-xs text-ink/55">Manage details, allergies, conditions, and full medical history PDFs.</p>
+            </div>
+            {!isHuman && (
+              <Button size="sm" onClick={openNewPetModal} className="shrink-0 whitespace-nowrap">
+                <Plus className="w-3.5 h-3.5" /> Add Another Pet
               </Button>
-            </Card>
-
-            <Card className="overflow-x-auto p-0">
-              <div className="px-5 py-3 border-b border-line font-bold text-sm text-ink">
-                My Appointments ({appointments.length})
-              </div>
-              {appointments.length === 0 ? (
-                <div className="p-8">
-                  <EmptyState icon={CalendarDays} title="No appointments booked yet" />
-                </div>
-              ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-line bg-canvas/60 text-left text-[11px] font-semibold uppercase tracking-wide text-ink/55">
-                      <th className="py-2.5 px-4">Date &amp; Slot</th>
-                      <th className="py-2.5 px-3">{isHuman ? 'Patient' : 'Pet'}</th>
-                      <th className="py-2.5 px-3">Service</th>
-                      <th className="py-2.5 px-3">Doctor</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-4 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {[...upcomingAppts, ...pastAppts].map((a) => {
-                      const p = petById(a.petId);
-                      return (
-                        <tr key={a.id} className="hover:bg-canvas/50">
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            <div className="font-semibold text-ink">{formatDate(a.date, settings)}</div>
-                            <div className="text-xs text-plum font-medium">{a.time || '—'}</div>
-                          </td>
-                          <td className="py-3 px-3 font-medium text-ink">{p?.name || '—'}</td>
-                          <td className="py-3 px-3">
-                            <div className="text-ink">{a.service || 'Consultation'}</div>
-                            {a.reason && <div className="text-xs text-ink/50">{a.reason}</div>}
-                          </td>
-                          <td className="py-3 px-3 text-xs text-ink/70">{a.vet || 'Assigned Doctor'}</td>
-                          <td className="py-3 px-3">
-                            <Badge status={a.status} />
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            {a.status === 'Scheduled' && a.date >= today && (
-                              <Button size="sm" variant="ghost" onClick={() => handleCancelAppt(a)} className="text-coral">
-                                Cancel
-                              </Button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
-            </Card>
+            )}
           </div>
-        )}
 
-        {/* ── MY PETS TAB (Table View) ── */}
-        {tab === 'pets' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-bold text-ink">{isHuman ? 'Patient Profile' : 'Registered Pets'}</h2>
-                <p className="text-xs text-ink/55">Manage pet details, allergies, conditions, and full medical history PDFs.</p>
+          {pets.length === 0 ? (
+            <Card><EmptyState icon={PawPrint} title="No pets found" /></Card>
+          ) : (
+            <Card className="overflow-hidden p-0">
+              {/* Mobile Cards (< md) */}
+              <div className="md:hidden divide-y divide-line">
+                {pets.map((p) => {
+                  const hasAllergy = p.allergies && !['none', 'none known', 'no', 'nil', '-'].includes(p.allergies.toLowerCase().trim());
+                  return (
+                    <div key={p.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-bold text-sm text-ink">{p.name}</div>
+                          {!isHuman && p.color && (
+                            <div className="text-[11px] text-ink/50 mt-0.5">Coat: {p.color}</div>
+                          )}
+                        </div>
+                        <span className="text-xs font-semibold text-ink bg-canvas px-2.5 py-1 rounded-lg border border-line/60">
+                          {p.weightKg ? `${p.weightKg} kg` : '—'}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                          <span className="text-ink/40 text-[10px] block uppercase font-medium">
+                            {isHuman ? 'Gender & Blood' : 'Species & Breed'}
+                          </span>
+                          <span className="font-medium text-ink/85 truncate block">
+                            {isHuman
+                              ? `${p.gender || '—'} · ${p.bloodGroup || '—'}`
+                              : `${p.species}${p.breed ? ` · ${p.breed}` : ''}`}
+                          </span>
+                        </div>
+                        <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                          <span className="text-ink/40 text-[10px] block uppercase font-medium">
+                            {isHuman ? 'Date of Birth' : 'DOB & Gender'}
+                          </span>
+                          <span className="font-medium text-ink/80 truncate block">
+                            {isHuman ? (p.birthDate || '—') : `${p.birthDate || '—'} · ${p.gender}`}
+                          </span>
+                        </div>
+                      </div>
+
+                      {!isHuman && (p.microchipNumber || p.dietType || p.sterilized) && (
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                            <span className="text-ink/40 text-[10px] block uppercase font-medium">Microchip</span>
+                            <span className="font-mono text-[11px] text-ink/80 truncate block">{p.microchipNumber || '—'}</span>
+                          </div>
+                          <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                            <span className="text-ink/40 text-[10px] block uppercase font-medium">Diet / Care</span>
+                            <span className="font-medium text-ink/80 truncate block">
+                              {p.dietType || 'Standard'}{p.sterilized ? ' · Sterilized' : ''}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="space-y-1.5">
+                        {hasAllergy ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700">
+                            <ShieldAlert className="w-3 h-3" /> Allergies: {p.allergies}
+                          </span>
+                        ) : (
+                          <div className="text-xs text-ink/50">No allergies recorded</div>
+                        )}
+                        {(p.conditions || p.chronicDiseases) && (
+                          <div className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200 rounded px-2 py-1 w-fit">
+                            {p.conditions || p.chronicDiseases}
+                          </div>
+                        )}
+                        {p.notes && <div className="text-[11px] text-ink/60">{p.notes}</div>}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
+                        <Button size="sm" variant="ghost" onClick={() => openEditPetModal(p)}>
+                          <Edit2 className="w-3.5 h-3.5" /> Edit
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => openBookModal(p.id)} disabled={!data.bookingConfig.enabled}>
+                          <CalendarPlus className="w-3.5 h-3.5" /> Book
+                        </Button>
+                        {scopedDbForPdf && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => downloadPatientHistoryPdf({ pet: p, owner, db: scopedDbForPdf, hospital, settings })}
+                          >
+                            <FileDown className="w-3.5 h-3.5 text-plum" /> History PDF
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-              {!isHuman && (
-                <Button size="sm" onClick={openNewPetModal}>
-                  <Plus className="w-3.5 h-3.5" /> Add Another Pet
-                </Button>
-              )}
-            </div>
 
-            {pets.length === 0 ? (
-              <Card><EmptyState icon={PawPrint} title="No pets found" /></Card>
-            ) : (
-              <Card className="overflow-x-auto p-0">
+              {/* Desktop Table (>= md) */}
+              <div className="overflow-x-auto hidden md:block">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-line bg-canvas/60 text-left text-[11px] font-semibold uppercase tracking-wide text-ink/55">
@@ -1013,100 +1219,426 @@ export default function PatientPortalPage() {
                     })}
                   </tbody>
                 </table>
-              </Card>
-            )}
-          </div>
-        )}
-
-        {/* ── REPORTS & PRESCRIPTIONS TAB (Table Views + Downloads) ── */}
-        {tab === 'reports' && (
-          <div className="space-y-5">
-            {/* Diagnostic & Laboratory Reports Table */}
-            <Card className="overflow-x-auto p-0">
-              <div className="px-5 py-3 border-b border-line flex items-center justify-between">
-                <h2 className="text-sm font-bold text-ink flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-plum" />
-                  Diagnostic &amp; Laboratory Reports ({reports.length + labTests.length})
-                </h2>
               </div>
-              {reports.length === 0 && labTests.length === 0 ? (
-                <div className="p-8">
-                  <EmptyState icon={FileText} title="No diagnostic or laboratory reports yet" />
+            </Card>
+          )}
+        </div>
+      )}
+
+      {/* ── REPORTS & PRESCRIPTIONS SECTION ── */}
+      {tab === 'reports' && (
+        <div className="space-y-5">
+          {/* Diagnostic & Laboratory Reports */}
+          <Card className="overflow-hidden p-0">
+            <div className="px-5 py-3 border-b border-line flex items-center justify-between">
+              <h2 className="text-sm font-bold text-ink flex items-center gap-2">
+                <FileText className="w-4 h-4 text-plum" />
+                Diagnostic &amp; Laboratory Reports ({reports.length + labTests.length})
+              </h2>
+            </div>
+            {reports.length === 0 && labTests.length === 0 ? (
+              <div className="p-8">
+                <EmptyState icon={FileText} title="No diagnostic or laboratory reports yet" />
+              </div>
+            ) : (
+              <>
+                {/* Mobile Cards (< md) */}
+                <div className="md:hidden divide-y divide-line">
+                  {reports.map((r) => {
+                    const p = petById(r.petId);
+                    const analytes = (r.analytes || []).filter((a) => a.result);
+                    const reportDate = r.patientDetails?.date || r.createdAt?.slice(0, 10) || '';
+                    return (
+                      <div key={`rep-mob-${r.id}`} className="p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-semibold text-sm text-ink">
+                              {r.title || r.otherTestType || `${r.reportType} Report`}
+                            </div>
+                            <div className="text-xs text-ink/55 mt-0.5">
+                              {reportDate ? formatDate(reportDate, settings) : '—'}
+                            </div>
+                          </div>
+                          <div className="flex flex-col items-end gap-1">
+                            <Badge status={r.reportType} />
+                            <Badge status="Completed" />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                            <span className="text-ink/40 text-[10px] block uppercase font-medium">{isHuman ? 'Patient' : 'Pet'}</span>
+                            <span className="font-medium text-ink/85 truncate block">{p?.name || 'Pet'}</span>
+                          </div>
+                          <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                            <span className="text-ink/40 text-[10px] block uppercase font-medium">Summary</span>
+                            <span className="font-medium text-ink/80 truncate block">
+                              {analytes.length > 0 ? `${analytes.length} measured parameters` : 'Diagnostic PDF report'}
+                            </span>
+                          </div>
+                        </div>
+                        {r.interpretation && !analytes.length && (
+                          <div className="text-xs text-ink/65 bg-canvas/60 px-2.5 py-2 rounded-lg border border-line/50">
+                            {r.interpretation}
+                          </div>
+                        )}
+                        <div className="flex justify-end pt-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={downloadingId === r.id}
+                            onClick={() => handleDownloadDiagnosticReport(r)}
+                          >
+                            <Download className="w-3.5 h-3.5 text-plum" />
+                            {downloadingId === r.id ? 'Preparing...' : 'Download PDF'}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {labTests.map((l) => {
+                    const p = petById(l.petId);
+                    return (
+                      <div key={`lab-mob-${l.id}`} className="p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-semibold text-sm text-ink">{l.testName}</div>
+                            <div className="text-[11px] font-mono text-ink/50 mt-0.5">
+                              {l.testNumber}{l.dateOrdered ? ` · ${formatDate(l.dateOrdered, settings)}` : ''}
+                            </div>
+                          </div>
+                          <Badge status={l.status} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                            <span className="text-ink/40 text-[10px] block uppercase font-medium">{isHuman ? 'Patient' : 'Pet'}</span>
+                            <span className="font-medium text-ink/85 truncate block">{p?.name || 'Pet'}</span>
+                          </div>
+                          <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                            <span className="text-ink/40 text-[10px] block uppercase font-medium">Category</span>
+                            <span className="font-medium text-ink/80 truncate block">{l.testCategory}</span>
+                          </div>
+                        </div>
+                        <div className="text-xs text-ink/65 bg-canvas/60 px-2.5 py-2 rounded-lg border border-line/50">
+                          {(l.results || []).length > 0
+                            ? `${l.results.length} parameter(s)`
+                            : l.impression || l.interpretation || 'Lab test record'}
+                        </div>
+                        <div className="flex justify-end pt-1">
+                          <Button size="sm" variant="outline" onClick={() => handleDownloadLabTest(l)}>
+                            <Download className="w-3.5 h-3.5 text-plum" /> Download PDF
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ) : (
+
+                {/* Desktop Table (>= md) */}
+                <div className="overflow-x-auto hidden md:block">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-line bg-canvas/60 text-left text-[11px] font-semibold uppercase tracking-wide text-ink/55">
+                        <th className="py-2.5 px-4">Date</th>
+                        <th className="py-2.5 px-3">Report / Test</th>
+                        <th className="py-2.5 px-3">{isHuman ? 'Patient' : 'Pet'}</th>
+                        <th className="py-2.5 px-3">Type</th>
+                        <th className="py-2.5 px-3">Summary / Parameters</th>
+                        <th className="py-2.5 px-3">Status</th>
+                        <th className="py-2.5 px-4 text-right">Download</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {reports.map((r) => {
+                        const p = petById(r.petId);
+                        const analytes = (r.analytes || []).filter((a) => a.result);
+                        const reportDate = r.patientDetails?.date || r.createdAt?.slice(0, 10) || '';
+                        return (
+                          <tr key={`rep-${r.id}`} className="hover:bg-canvas/50">
+                            <td className="py-3 px-4 whitespace-nowrap font-medium text-ink">
+                              {reportDate ? formatDate(reportDate, settings) : '—'}
+                            </td>
+                            <td className="py-3 px-3 font-semibold text-ink">
+                              {r.title || r.otherTestType || `${r.reportType} Report`}
+                            </td>
+                            <td className="py-3 px-3 text-xs text-ink/75">{p?.name || 'Pet'}</td>
+                            <td className="py-3 px-3"><Badge status={r.reportType} /></td>
+                            <td className="py-3 px-3 text-xs text-ink/65 max-w-[260px]">
+                              {analytes.length > 0
+                                ? `${analytes.length} measured parameters`
+                                : r.interpretation || 'Diagnostic PDF report'}
+                            </td>
+                            <td className="py-3 px-3"><Badge status="Completed" /></td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={downloadingId === r.id}
+                                onClick={() => handleDownloadDiagnosticReport(r)}
+                              >
+                                <Download className="w-3.5 h-3.5 text-plum" />
+                                {downloadingId === r.id ? 'Preparing...' : 'Download PDF'}
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {labTests.map((l) => {
+                        const p = petById(l.petId);
+                        return (
+                          <tr key={`lab-${l.id}`} className="hover:bg-canvas/50">
+                            <td className="py-3 px-4 whitespace-nowrap font-medium text-ink">
+                              {l.dateOrdered ? formatDate(l.dateOrdered, settings) : '—'}
+                            </td>
+                            <td className="py-3 px-3">
+                              <div className="font-semibold text-ink">{l.testName}</div>
+                              <div className="text-[11px] font-mono text-ink/50">{l.testNumber}</div>
+                            </td>
+                            <td className="py-3 px-3 text-xs text-ink/75">{p?.name || 'Pet'}</td>
+                            <td className="py-3 px-3 text-xs text-ink/70">{l.testCategory}</td>
+                            <td className="py-3 px-3 text-xs text-ink/65 max-w-[260px]">
+                              {(l.results || []).length > 0
+                                ? `${l.results.length} parameter(s)`
+                                : l.impression || l.interpretation || 'Lab test record'}
+                            </td>
+                            <td className="py-3 px-3"><Badge status={l.status} /></td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleDownloadLabTest(l)}
+                              >
+                                <Download className="w-3.5 h-3.5 text-plum" /> Download PDF
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </Card>
+
+          {/* Prescriptions */}
+          <Card className="overflow-hidden p-0">
+            <div className="px-5 py-3 border-b border-line flex items-center justify-between">
+              <h2 className="text-sm font-bold text-ink flex items-center gap-2">
+                <Stethoscope className="w-4 h-4 text-plum" />
+                Prescriptions ({prescriptions.length})
+              </h2>
+            </div>
+            {prescriptions.length === 0 ? (
+              <div className="p-8">
+                <EmptyState icon={Stethoscope} title="No prescriptions yet" />
+              </div>
+            ) : (
+              <>
+                {/* Mobile Cards (< md) */}
+                <div className="md:hidden divide-y divide-line">
+                  {prescriptions.map((rx) => {
+                    const p = petById(rx.petId);
+                    return (
+                      <div key={`rx-mob-${rx.id}`} className="p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-sm font-mono text-plum">{rx.prescriptionNumber}</div>
+                            <div className="text-xs text-ink/55 mt-0.5">{formatDate(rx.date, settings)}</div>
+                          </div>
+                          <Badge status={rx.status || 'Active'} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                            <span className="text-ink/40 text-[10px] block uppercase font-medium">{isHuman ? 'Patient' : 'Pet'}</span>
+                            <span className="font-medium text-ink/85 truncate block">{p?.name || 'Pet'}</span>
+                          </div>
+                          <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                            <span className="text-ink/40 text-[10px] block uppercase font-medium">Doctor</span>
+                            <span className="font-medium text-ink/80 truncate block">{rx.vet || '—'}</span>
+                          </div>
+                        </div>
+                        {rx.diagnosis && (
+                          <div className="text-xs text-ink/80">
+                            <span className="font-semibold text-ink">Diagnosis:</span> {rx.diagnosis}
+                          </div>
+                        )}
+                        {(rx.items || []).length > 0 && (
+                          <div className="space-y-1">
+                            {rx.items.map((it, idx) => (
+                              <div key={idx} className="flex items-center justify-between gap-2 text-xs bg-canvas/70 px-2.5 py-1.5 rounded-lg border border-line/40">
+                                <span className="font-medium text-ink truncate">{it.medicineName}</span>
+                                <span className="text-ink/60 shrink-0">{it.dosage}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex justify-end pt-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              const doc = buildPrescriptionPdf({ prescription: rx, pet: p, owner, hospital, settings });
+                              doc.save(`${rx.prescriptionNumber || 'prescription'}.pdf`);
+                            }}
+                          >
+                            <Download className="w-3.5 h-3.5 text-plum" /> Download PDF
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table (>= md) */}
+                <div className="overflow-x-auto hidden md:block">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-line bg-canvas/60 text-left text-[11px] font-semibold uppercase tracking-wide text-ink/55">
+                        <th className="py-2.5 px-4">Rx # &amp; Date</th>
+                        <th className="py-2.5 px-3">{isHuman ? 'Patient' : 'Pet'}</th>
+                        <th className="py-2.5 px-3">Doctor</th>
+                        <th className="py-2.5 px-3">Diagnosis</th>
+                        <th className="py-2.5 px-3">Medicines</th>
+                        <th className="py-2.5 px-4 text-right">Download</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {prescriptions.map((rx) => {
+                        const p = petById(rx.petId);
+                        return (
+                          <tr key={rx.id} className="hover:bg-canvas/50">
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              <div className="font-bold text-ink font-mono text-xs">{rx.prescriptionNumber}</div>
+                              <div className="text-xs text-ink/55">{formatDate(rx.date, settings)}</div>
+                            </td>
+                            <td className="py-3 px-3 font-medium text-ink">{p?.name || 'Pet'}</td>
+                            <td className="py-3 px-3 text-xs text-ink/75">{rx.vet || '—'}</td>
+                            <td className="py-3 px-3 text-xs text-ink/70 max-w-[200px]">{rx.diagnosis || '—'}</td>
+                            <td className="py-3 px-3 text-xs text-ink/75">
+                              {(rx.items || []).length > 0
+                                ? rx.items.map((it) => `${it.medicineName} (${it.dosage})`).join(', ')
+                                : '—'}
+                            </td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  const doc = buildPrescriptionPdf({ prescription: rx, pet: p, owner, hospital, settings });
+                                  doc.save(`${rx.prescriptionNumber || 'prescription'}.pdf`);
+                                }}
+                              >
+                                <Download className="w-3.5 h-3.5 text-plum" /> Download PDF
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {/* ── CERTIFICATES SECTION ── */}
+      {tab === 'certificates' && (
+        <Card className="overflow-hidden p-0">
+          <div className="px-5 py-3 border-b border-line flex items-center justify-between">
+            <h2 className="text-sm font-bold text-ink flex items-center gap-2">
+              <Award className="w-4 h-4 text-plum" /> Issued Certificates ({certificates.length})
+            </h2>
+          </div>
+          {certificates.length === 0 ? (
+            <div className="p-8">
+              <EmptyState icon={Award} title="No certificates issued yet" />
+            </div>
+          ) : (
+            <>
+              {/* Mobile Cards (< md) */}
+              <div className="md:hidden divide-y divide-line">
+                {certificates.map((c) => {
+                  const p = petById(c.petId);
+                  return (
+                    <div key={`cert-mob-${c.id}`} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-mono text-xs font-bold text-plum">{c.certificateNo}</div>
+                          <div className="font-semibold text-sm text-ink mt-0.5">{c.certificateType}</div>
+                        </div>
+                        <Badge status="Completed" />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                          <span className="text-ink/40 text-[10px] block uppercase font-medium">{isHuman ? 'Patient' : 'Pet'}</span>
+                          <span className="font-medium text-ink/85 truncate block">{p?.name || c.petName || 'Pet'}</span>
+                        </div>
+                        <div className="bg-canvas/50 p-2 rounded-lg border border-line/50">
+                          <span className="text-ink/40 text-[10px] block uppercase font-medium">Issued Date</span>
+                          <span className="font-medium text-ink/80 truncate block">{formatDate(c.certificateDate, settings)}</span>
+                        </div>
+                      </div>
+                      <div className="text-xs text-ink/65 bg-canvas/60 px-2.5 py-2 rounded-lg border border-line/50">
+                        {c.chipNumber ? `Chip: ${c.chipNumber}` : c.customDetails || 'Issued'}
+                      </div>
+                      <div className="flex justify-end pt-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={downloadingId === c.id}
+                          onClick={() => handleDownloadCertificate(c)}
+                        >
+                          <Download className="w-3.5 h-3.5 text-plum" />
+                          {downloadingId === c.id ? 'Preparing...' : 'Download PDF'}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table (>= md) */}
+              <div className="overflow-x-auto hidden md:block">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-line bg-canvas/60 text-left text-[11px] font-semibold uppercase tracking-wide text-ink/55">
-                      <th className="py-2.5 px-4">Date</th>
-                      <th className="py-2.5 px-3">Report / Test</th>
+                      <th className="py-2.5 px-4">Certificate #</th>
+                      <th className="py-2.5 px-3">Certificate Type</th>
                       <th className="py-2.5 px-3">{isHuman ? 'Patient' : 'Pet'}</th>
-                      <th className="py-2.5 px-3">Type</th>
-                      <th className="py-2.5 px-3">Summary / Parameters</th>
+                      <th className="py-2.5 px-3">Issued Date</th>
+                      <th className="py-2.5 px-3">Chip / Details</th>
                       <th className="py-2.5 px-3">Status</th>
                       <th className="py-2.5 px-4 text-right">Download</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
-                    {reports.map((r) => {
-                      const p = petById(r.petId);
-                      const analytes = (r.analytes || []).filter((a) => a.result);
-                      const reportDate = r.patientDetails?.date || r.createdAt?.slice(0, 10) || '';
+                    {certificates.map((c) => {
+                      const p = petById(c.petId);
                       return (
-                        <tr key={`rep-${r.id}`} className="hover:bg-canvas/50">
-                          <td className="py-3 px-4 whitespace-nowrap font-medium text-ink">
-                            {reportDate ? formatDate(reportDate, settings) : '—'}
+                        <tr key={c.id} className="hover:bg-canvas/50">
+                          <td className="py-3 px-4 font-mono text-xs font-bold text-plum whitespace-nowrap">
+                            {c.certificateNo}
                           </td>
-                          <td className="py-3 px-3 font-semibold text-ink">
-                            {r.title || r.otherTestType || `${r.reportType} Report`}
+                          <td className="py-3 px-3 font-semibold text-ink">{c.certificateType}</td>
+                          <td className="py-3 px-3 text-xs text-ink/75">{p?.name || c.petName || 'Pet'}</td>
+                          <td className="py-3 px-3 text-xs whitespace-nowrap text-ink/70">
+                            {formatDate(c.certificateDate, settings)}
                           </td>
-                          <td className="py-3 px-3 text-xs text-ink/75">{p?.name || 'Pet'}</td>
-                          <td className="py-3 px-3"><Badge status={r.reportType} /></td>
-                          <td className="py-3 px-3 text-xs text-ink/65 max-w-[260px]">
-                            {analytes.length > 0
-                              ? `${analytes.length} measured parameters`
-                              : r.interpretation || 'Diagnostic PDF report'}
+                          <td className="py-3 px-3 text-xs text-ink/65 max-w-[220px]">
+                            {c.chipNumber ? `Chip: ${c.chipNumber}` : c.customDetails || 'Issued'}
                           </td>
                           <td className="py-3 px-3"><Badge status="Completed" /></td>
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             <Button
                               size="sm"
                               variant="outline"
-                              disabled={downloadingId === r.id}
-                              onClick={() => handleDownloadDiagnosticReport(r)}
+                              disabled={downloadingId === c.id}
+                              onClick={() => handleDownloadCertificate(c)}
                             >
                               <Download className="w-3.5 h-3.5 text-plum" />
-                              {downloadingId === r.id ? 'Preparing...' : 'Download PDF'}
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    {labTests.map((l) => {
-                      const p = petById(l.petId);
-                      return (
-                        <tr key={`lab-${l.id}`} className="hover:bg-canvas/50">
-                          <td className="py-3 px-4 whitespace-nowrap font-medium text-ink">
-                            {l.dateOrdered ? formatDate(l.dateOrdered, settings) : '—'}
-                          </td>
-                          <td className="py-3 px-3">
-                            <div className="font-semibold text-ink">{l.testName}</div>
-                            <div className="text-[11px] font-mono text-ink/50">{l.testNumber}</div>
-                          </td>
-                          <td className="py-3 px-3 text-xs text-ink/75">{p?.name || 'Pet'}</td>
-                          <td className="py-3 px-3 text-xs text-ink/70">{l.testCategory}</td>
-                          <td className="py-3 px-3 text-xs text-ink/65 max-w-[260px]">
-                            {(l.results || []).length > 0
-                              ? `${l.results.length} parameter(s)`
-                              : l.impression || l.interpretation || 'Lab test record'}
-                          </td>
-                          <td className="py-3 px-3"><Badge status={l.status} /></td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleDownloadLabTest(l)}
-                            >
-                              <Download className="w-3.5 h-3.5 text-plum" /> Download PDF
+                              {downloadingId === c.id ? 'Preparing...' : 'Download PDF'}
                             </Button>
                           </td>
                         </tr>
@@ -1114,134 +1646,11 @@ export default function PatientPortalPage() {
                     })}
                   </tbody>
                 </table>
-              )}
-            </Card>
-
-            {/* Prescriptions Table */}
-            <Card className="overflow-x-auto p-0">
-              <div className="px-5 py-3 border-b border-line flex items-center justify-between">
-                <h2 className="text-sm font-bold text-ink flex items-center gap-2">
-                  <Stethoscope className="w-4 h-4 text-plum" />
-                  Prescriptions ({prescriptions.length})
-                </h2>
               </div>
-              {prescriptions.length === 0 ? (
-                <div className="p-8">
-                  <EmptyState icon={Stethoscope} title="No prescriptions yet" />
-                </div>
-              ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-line bg-canvas/60 text-left text-[11px] font-semibold uppercase tracking-wide text-ink/55">
-                      <th className="py-2.5 px-4">Rx # &amp; Date</th>
-                      <th className="py-2.5 px-3">{isHuman ? 'Patient' : 'Pet'}</th>
-                      <th className="py-2.5 px-3">Doctor</th>
-                      <th className="py-2.5 px-3">Diagnosis</th>
-                      <th className="py-2.5 px-3">Medicines</th>
-                      <th className="py-2.5 px-4 text-right">Download</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {prescriptions.map((rx) => {
-                      const p = petById(rx.petId);
-                      return (
-                        <tr key={rx.id} className="hover:bg-canvas/50">
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            <div className="font-bold text-ink font-mono text-xs">{rx.prescriptionNumber}</div>
-                            <div className="text-xs text-ink/55">{formatDate(rx.date, settings)}</div>
-                          </td>
-                          <td className="py-3 px-3 font-medium text-ink">{p?.name || 'Pet'}</td>
-                          <td className="py-3 px-3 text-xs text-ink/75">{rx.vet || '—'}</td>
-                          <td className="py-3 px-3 text-xs text-ink/70 max-w-[200px]">{rx.diagnosis || '—'}</td>
-                          <td className="py-3 px-3 text-xs text-ink/75">
-                            {(rx.items || []).length > 0
-                              ? rx.items.map((it) => `${it.medicineName} (${it.dosage})`).join(', ')
-                              : '—'}
-                          </td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                const doc = buildPrescriptionPdf({ prescription: rx, pet: p, owner, hospital, settings });
-                                doc.save(`${rx.prescriptionNumber || 'prescription'}.pdf`);
-                              }}
-                            >
-                              <Download className="w-3.5 h-3.5 text-plum" /> Download PDF
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
-            </Card>
-          </div>
-        )}
-
-        {/* ── CERTIFICATES TAB (Table View + Download) ── */}
-        {tab === 'certificates' && (
-          <Card className="overflow-x-auto p-0">
-            <div className="px-5 py-3 border-b border-line flex items-center justify-between">
-              <h2 className="text-sm font-bold text-ink flex items-center gap-2">
-                <Award className="w-4 h-4 text-plum" /> Issued Certificates ({certificates.length})
-              </h2>
-            </div>
-            {certificates.length === 0 ? (
-              <div className="p-8">
-                <EmptyState icon={Award} title="No certificates issued yet" />
-              </div>
-            ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-line bg-canvas/60 text-left text-[11px] font-semibold uppercase tracking-wide text-ink/55">
-                    <th className="py-2.5 px-4">Certificate #</th>
-                    <th className="py-2.5 px-3">Certificate Type</th>
-                    <th className="py-2.5 px-3">{isHuman ? 'Patient' : 'Pet'}</th>
-                    <th className="py-2.5 px-3">Issued Date</th>
-                    <th className="py-2.5 px-3">Chip / Details</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-4 text-right">Download</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {certificates.map((c) => {
-                    const p = petById(c.petId);
-                    return (
-                      <tr key={c.id} className="hover:bg-canvas/50">
-                        <td className="py-3 px-4 font-mono text-xs font-bold text-plum whitespace-nowrap">
-                          {c.certificateNo}
-                        </td>
-                        <td className="py-3 px-3 font-semibold text-ink">{c.certificateType}</td>
-                        <td className="py-3 px-3 text-xs text-ink/75">{p?.name || c.petName || 'Pet'}</td>
-                        <td className="py-3 px-3 text-xs whitespace-nowrap text-ink/70">
-                          {formatDate(c.certificateDate, settings)}
-                        </td>
-                        <td className="py-3 px-3 text-xs text-ink/65 max-w-[220px]">
-                          {c.chipNumber ? `Chip: ${c.chipNumber}` : c.customDetails || 'Issued'}
-                        </td>
-                        <td className="py-3 px-3"><Badge status="Completed" /></td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={downloadingId === c.id}
-                            onClick={() => handleDownloadCertificate(c)}
-                          >
-                            <Download className="w-3.5 h-3.5 text-plum" />
-                            {downloadingId === c.id ? 'Preparing...' : 'Download PDF'}
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </Card>
-        )}
-      </main>
+            </>
+          )}
+        </Card>
+      )}
 
       {/* Book Appointment Modal */}
       <Modal open={bookOpen} onClose={() => setBookOpen(false)} title="Book Online Appointment" wide>
@@ -1271,9 +1680,11 @@ export default function PatientPortalPage() {
             <Field label={isHuman ? 'Preferred Doctor' : 'Preferred Veterinarian'}>
               <Select value={bookVet} onChange={(e) => setBookVet(e.target.value)}>
                 <option value="">Any Available Doctor</option>
-                {data.doctors.map((d) => (
-                  <option key={d.id} value={d.name}>{d.name} ({d.role})</option>
-                ))}
+                {data.doctors
+                  .filter((d) => !['Admin', 'Clinic Owner', 'Super Admin', 'Staff'].includes(d.role))
+                  .map((d) => (
+                    <option key={d.id} value={d.name}>{d.name} ({d.role})</option>
+                  ))}
               </Select>
             </Field>
             <Field label="Appointment Date" required hint="Current & future dates only">
@@ -1472,6 +1883,6 @@ export default function PatientPortalPage() {
           </div>
         </div>
       </Modal>
-    </div>
+    </PortalShell>
   );
 }

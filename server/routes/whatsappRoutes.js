@@ -7,6 +7,7 @@ const Pet = require('../models/Pet');
 const Appointment = require('../models/Appointment');
 const Vaccination = require('../models/Vaccination');
 const Grooming = require('../models/Grooming');
+const Prescription = require('../models/Prescription');
 const Config = require('../models/Config');
 const Hospital = require('../models/Hospital');
 const WhatsappLog = require('../models/WhatsappLog');
@@ -167,6 +168,61 @@ router.post(
     const waCfg = await getWhatsappConfigForHospital(hospital || hospitalId);
 
     const kind = req.body?.kind;
+    const isHuman = hospital?.clinicType === 'human';
+
+    if (kind === 'prescriptions') {
+      const rx = await Prescription.findOne({ _id: req.body.id, hospitalId }).lean();
+      if (!rx) return res.status(404).json({ error: 'NOT_FOUND', message: 'Prescription not found' });
+      const rawPdfData = typeof req.body?.pdfData === 'string' ? req.body.pdfData : '';
+      if (!rawPdfData) {
+        return res.status(400).json({ error: 'NO_PDF', message: 'Missing prescription PDF data.' });
+      }
+      const [owner, pet] = await Promise.all([
+        rx.ownerId ? Owner.findOne({ _id: rx.ownerId, hospitalId }).lean() : Promise.resolve(null),
+        rx.petId ? Pet.findOne({ _id: rx.petId, hospitalId }).lean() : Promise.resolve(null),
+      ]);
+      const resolvedOwner =
+        owner || (pet?.ownerId ? await Owner.findOne({ _id: pet.ownerId, hospitalId }).lean() : null);
+      const phone = resolvedOwner?.phone || pet?.phone;
+      const to = normalizePhone(phone, waCfg);
+      if (!to) return res.status(400).json({ error: 'NO_PHONE', message: 'No valid phone number on file.' });
+
+      const petName = pet?.name || (isHuman ? 'Patient' : 'Pet');
+      const ownerName = resolvedOwner?.name || petName || (isHuman ? 'Patient' : 'Pet Parent');
+      const type = rx.prescriptionNumber ? `Prescription ${rx.prescriptionNumber}` : 'Prescription';
+      const filename = `${safeFileName(petName)}-${safeFileName(rx.prescriptionNumber || 'Rx')}.pdf`;
+      const pdfBuffer = Buffer.from(rawPdfData.split(',').pop(), 'base64');
+      const templateName = waCfg.prescriptionTemplateName || 'crelosia_prescription';
+      const bodyParameters = [ownerName, type, petName];
+
+      try {
+        const response = await sendDocumentTemplate(
+          to,
+          { templateName, pdfBuffer, filename, bodyParameters },
+          waCfg,
+        );
+        const messageId = response.messages?.[0]?.id || '';
+        await WhatsappLog.create({
+          hospitalId,
+          messageId,
+          recipient: to,
+          ownerName,
+          petName,
+          event: 'sent',
+          status: 'accepted',
+        }).catch(() => {});
+        return res.json({ success: true, filename, messageId, to });
+      } catch (err) {
+        if (err.code === 132000 || err.code === 132001) {
+          return res.status(400).json({
+            error: 'TEMPLATE_NOT_APPROVED',
+            message: err.message || `The WhatsApp template '${templateName}' does not exist or is not approved yet in Meta WhatsApp Manager.`,
+          });
+        }
+        throw err;
+      }
+    }
+
     const source = SOURCES[kind];
     if (!source) return res.status(400).json({ error: 'BAD_REQUEST', message: 'Unknown document type' });
 
@@ -179,7 +235,6 @@ router.post(
     const to = normalizePhone(phone, waCfg);
     if (!to) return res.status(400).json({ error: 'NO_PHONE', message: 'No valid phone number on file.' });
 
-    const isHuman = hospital?.clinicType === 'human';
     const petName = source.petNameOf(doc) || (isHuman ? 'Patient' : 'Pet');
     const type = source.typeOf(doc) || 'Document';
     const ownerName = owner?.name || doc.ownerSnapshot?.name || doc.ownerName || petName || (isHuman ? 'Patient' : 'Pet Parent');
@@ -273,7 +328,7 @@ router.all(
   '/reminders/cron',
   asyncHandler(async (req, res) => {
     const secret = req.query?.secret || req.headers['x-cron-secret'] || (req.headers['authorization'] || '').replace(/^Bearer\s+/i, '');
-    const validSecret = process.env.CRON_SECRET || 'petcare_cron_secret_2026_secure';
+    const validSecret = process.env.CRON_SECRET || 'crelosia_cron_secret_2026_secure';
     if (secret !== validSecret && !req.user) {
       return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Invalid or missing cron secret.' });
     }

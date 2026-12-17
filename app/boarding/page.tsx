@@ -454,14 +454,14 @@ export default function BoardingPage() {
   const tabBtn = (t: Tab, label: string, Icon: typeof Hotel, count?: number) => (
     <button
       onClick={() => setTab(t)}
-      className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+      className={`flex items-center shrink-0 whitespace-nowrap gap-2 px-3 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
         tab === t ? 'bg-plum text-white' : 'text-ink/60 hover:bg-lilac/50 hover:text-ink'
       }`}
     >
-      <Icon className="w-4 h-4" />
-      {label}
+      <Icon className="w-4 h-4 shrink-0" />
+      <span>{label}</span>
       {count !== undefined && count > 0 && (
-        <span className={`min-w-[18px] px-1 rounded-full text-[10px] font-semibold leading-[18px] ${tab === t ? 'bg-white/20 text-white' : 'bg-lilac text-plum'}`}>
+        <span className={`min-w-[18px] px-1.5 rounded-full text-[10px] font-semibold leading-[18px] text-center ${tab === t ? 'bg-white/20 text-white' : 'bg-lilac text-plum'}`}>
           {count}
         </span>
       )}
@@ -582,9 +582,9 @@ export default function BoardingPage() {
 
   return (
     <Shell module="boarding" title="Boarding" subtitle="In-house boarding, care schedules, and occupancy tracking">
-      <div className="px-6 py-6 max-w-7xl mx-auto">
+      <div className="max-w-7xl mx-auto space-y-5">
         {/* Header */}
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-ink">Boarding Management</h1>
             <p className="text-sm text-ink/50 mt-0.5">Track stays, feeding, medication, walks, and health checks</p>
@@ -609,7 +609,7 @@ export default function BoardingPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1.5 mb-4 p-1 bg-canvas rounded-xl border border-line w-fit">
+        <div className="flex gap-1.5 mb-4 p-1 bg-canvas rounded-xl border border-line w-fit max-w-full overflow-x-auto no-scrollbar">
           {tabBtn('active', 'Active Stays', Hotel, active.length)}
           {tabBtn('reserved', 'Reservations', Calendar, upcoming.filter((b) => b.status === 'Reserved').length)}
           {tabBtn('rooms', 'Rooms & Cages', Bed)}

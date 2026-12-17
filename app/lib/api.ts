@@ -89,6 +89,8 @@ export type Owner = {
   name: string;
   phone: string;
   email: string;
+  password?: string;
+  portalEnabled?: boolean;
   address: string;
   dateOfBirth: string;
   occupation: string;

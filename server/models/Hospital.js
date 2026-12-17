@@ -77,6 +77,7 @@ const HospitalSchema = new mongoose.Schema(
       reminderTemplateName: { type: String, default: 'appointment_reminder_24h' },
       vaccineTemplateName: { type: String, default: 'vaccine_due_reminder' },
       groomingTemplateName: { type: String, default: 'grooming_pickup_ready' },
+      prescriptionTemplateName: { type: String, default: 'crelosia_prescription' },
       reportTemplateName: { type: String, default: 'pet_report' },
       certificateTemplateName: { type: String, default: 'pet_certificate' },
       templateLanguage: { type: String, default: 'en' },

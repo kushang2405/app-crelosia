@@ -586,7 +586,7 @@ export default function AnalyticsPage() {
       default:
         rows = invoiceMoney.map(invoiceRow);
     }
-    downloadCSV(`petcare-${tab}-${from}-to-${to}.csv`, rows);
+    downloadCSV(`crelosia-${tab}-${from}-to-${to}.csv`, rows);
   };
 
   const resetFilters = () => {

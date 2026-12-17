@@ -1,4 +1,5 @@
 // Client-generated string IDs are stored as _id so client and server stay in sync.
+const bcrypt = require('bcryptjs');
 const asyncHandler = require('../middleware/asyncHandler');
 const { ROOT_SUPER_ADMIN_EMAIL } = require('../services/superAdmin');
 
@@ -51,6 +52,32 @@ function createCrudController(Model) {
       if (Model.schema.path('hospitalId')) {
         body.hospitalId = req.user?.hospitalId || 'default';
       }
+
+      if (Model.modelName === 'Owner') {
+        const cleanEmail = String(req.body.email || '').trim().toLowerCase();
+        body.email = cleanEmail;
+        if (cleanEmail) {
+          const exists = await Model.exists({ hospitalId: body.hospitalId, email: cleanEmail });
+          if (exists) {
+            return res.status(409).json({
+              error: 'EMAIL_EXISTS',
+              message: 'A client / patient account with this email already exists in this clinic.',
+            });
+          }
+        }
+        const rawPassword = typeof req.body.password === 'string' ? req.body.password.trim() : '';
+        if (rawPassword) {
+          if (rawPassword.length < 6) {
+            return res.status(400).json({
+              error: 'WEAK_PASSWORD',
+              message: 'Portal password must be at least 6 characters.',
+            });
+          }
+          body.password = await bcrypt.hash(rawPassword, 10);
+          body.portalEnabled = true;
+        }
+      }
+
       const doc = await Model.create(body);
       const obj = doc.toObject();
       res.status(201).json(cleanDoc(obj));
@@ -64,6 +91,24 @@ function createCrudController(Model) {
       for (const f of SENSITIVE_FIELDS) delete body[f];
 
       const filter = { _id: req.params.id, ...resolveHospitalFilter(Model, req) };
+      if (Model.modelName === 'Owner' && body.email !== undefined) {
+        const cleanEmail = String(body.email || '').trim().toLowerCase();
+        body.email = cleanEmail;
+        if (cleanEmail) {
+          const exists = await Model.exists({
+            hospitalId: filter.hospitalId,
+            email: cleanEmail,
+            _id: { $ne: req.params.id },
+          });
+          if (exists) {
+            return res.status(409).json({
+              error: 'EMAIL_EXISTS',
+              message: 'Another client / patient account already uses this email in this clinic.',
+            });
+          }
+        }
+      }
+
       const doc = await Model.findOneAndUpdate(
         filter,
         { $set: body },

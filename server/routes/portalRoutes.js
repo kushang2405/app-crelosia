@@ -77,7 +77,7 @@ router.get(
       Staff.find({
         hospitalId,
         status: 'Active',
-        role: { $in: ['Veterinarian', 'Doctor', 'Specialist', 'Surgeon', 'Admin', 'Clinic Owner'] },
+        role: { $in: ['Veterinarian', 'Doctor', 'Specialist', 'Surgeon'] },
       })
         .select('name role branch')
         .lean(),

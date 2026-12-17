@@ -14,6 +14,7 @@ import {
   CalendarDays,
   CheckCircle2,
   ShieldAlert,
+  MessageCircle,
   X,
 } from 'lucide-react';
 import Shell from '../components/Shell';
@@ -35,6 +36,8 @@ import { useDB, newId, today } from '../lib/store';
 import { useHospital } from '../lib/hospital';
 import { useSettings } from '../lib/settings';
 import { useAuth } from '../lib/auth';
+import { useFeatures } from '../lib/features';
+import { sendDocumentOnWhatsApp } from '../lib/whatsapp';
 import { DOCTOR_ROLES } from '../lib/platform';
 import { confirmDelete, nextDocNumber } from '../lib/helpers';
 import { buildPrescriptionPdf } from '../lib/prescription-pdf';
@@ -133,12 +136,15 @@ export default function PrescriptionsPage() {
   const { hospital, isHuman, branchNames } = useHospital();
   const { settings } = useSettings();
   const { user } = useAuth();
+  const { features } = useFeatures();
 
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Prescription | null>(null);
   const [toast, setToast] = useState('');
+  const [sendingWaId, setSendingWaId] = useState('');
+  const [waError, setWaError] = useState('');
 
   // Form fields
   const [petId, setPetId] = useState('');
@@ -420,6 +426,30 @@ export default function PrescriptionsPage() {
     setToast('Downloaded E-Prescription PDF.');
   };
 
+  const handleSendWhatsApp = async (rx: Prescription) => {
+    if (!db) return;
+    setSendingWaId(rx.id);
+    setWaError('');
+    try {
+      const pet = db.pets.find((p) => p.id === rx.petId);
+      const owner = db.owners.find((o) => o.id === rx.ownerId);
+      const doc = buildPrescriptionPdf({
+        prescription: rx,
+        pet,
+        owner,
+        hospital,
+        settings,
+      });
+      const pdfData = doc.output('datauristring');
+      const res = await sendDocumentOnWhatsApp('prescriptions', rx.id, pdfData);
+      setToast(`Sent ${rx.prescriptionNumber || 'Prescription'} PDF on WhatsApp (${res.to || owner?.phone || 'patient'}).`);
+    } catch (err) {
+      setWaError((err as Error).message || 'Could not send prescription on WhatsApp.');
+    } finally {
+      setSendingWaId('');
+    }
+  };
+
   const handleDelete = async (rx: Prescription) => {
     const ok = await confirmDelete(`prescription ${rx.prescriptionNumber || ''}`);
     if (!ok) return;
@@ -483,6 +513,15 @@ export default function PrescriptionsPage() {
         </div>
       </Card>
 
+      {waError && (
+        <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-coral/25 bg-coral/10 px-4 py-2.5 text-xs font-medium text-coral">
+          <span>{waError}</span>
+          <button type="button" onClick={() => setWaError('')} className="text-coral/70 hover:text-coral">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <Card className="p-8">
           <EmptyState
@@ -521,14 +560,27 @@ export default function PrescriptionsPage() {
                       </h3>
                       <p className="text-xs text-ink/60">Doctor: {rx.vet || '—'}</p>
                     </div>
-                    <button
-                      onClick={() => handlePrintPdf(rx)}
-                      title="Download Printable Rx PDF"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-lilac/70 hover:bg-lilac text-plum text-xs font-semibold"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      Rx PDF
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {features.whatsapp && (
+                        <button
+                          onClick={() => handleSendWhatsApp(rx)}
+                          disabled={sendingWaId === rx.id}
+                          title="Send Rx PDF on WhatsApp"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold disabled:opacity-50"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          {sendingWaId === rx.id ? 'Sending…' : 'WhatsApp'}
+                        </button>
+                      )}
+                      <button
+                        onClick={() => handlePrintPdf(rx)}
+                        title="Download Printable Rx PDF"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-lilac/70 hover:bg-lilac text-plum text-xs font-semibold"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        Rx PDF
+                      </button>
+                    </div>
                   </div>
 
                   {rx.vitals && (rx.vitals.bpSys || rx.vitals.tempC || rx.vitals.spo2 || rx.vitals.pulse) && (

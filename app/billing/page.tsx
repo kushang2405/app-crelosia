@@ -323,7 +323,7 @@ export default function BillingPage() {
     surgeryCharge: '',
   });
   const [items, setItems] = useState<DraftItem[]>([]);
-  const [invErr, setInvErr] = useState<{ form?: string; owner?: string; items?: string }>({});
+  const [invErr, setInvErr] = useState<{ form?: string; owner?: string; pet?: string; items?: string }>({});
   const [payInvId, setPayInvId] = useState<string | null>(null);
   const [payForm, setPayForm] = useState({ amount: '', method: 'Cash' as Payment['method'], reference: '' });
   const [payErr, setPayErr] = useState('');
@@ -550,34 +550,12 @@ export default function BillingPage() {
 
   const saveInvoice = async () => {
     if (!db) return;
-    const errs: { form?: string; owner?: string; items?: string } = {};
-    if (!invForm.ownerId) errs.owner = 'Select the client this document belongs to.';
+    const errs: { form?: string; owner?: string; pet?: string; items?: string } = {};
+    if (!invForm.ownerId) errs.owner = 'Select the owner this document belongs to.';
+    if (!invForm.petId) errs.pet = 'Select the pet / patient this document belongs to.';
 
-    const validLines = items.filter((it) => it.description.trim());
-    const hasCharges =
-      num(invForm.consultantCharge) > 0 ||
-      num(invForm.fileCharge) > 0 ||
-      num(invForm.dripperCharge) > 0 ||
-      num(invForm.injectionCharge) > 0 ||
-      num(invForm.surgeryCharge) > 0;
-    if (validLines.length === 0 && !hasCharges) {
-      errs.items = 'Add at least one item (medicine, report, or vaccine) or enter a clinic charge.';
-    }
-    // Check if any medication item has qty <= 0 or empty description (only if that line was started)
-    if (items.some((it) => (it.itemType === 'medicine' || it.category === 'Medication') && !it.description.trim() && (items.length > 1 || !hasCharges))) {
-      errs.items = 'Please select a medicine for every medicine line item.';
-    }
-    if (items.some((it) => it.itemType === 'report' && !it.description.trim())) {
-      errs.items = 'Please select a report name for every report line item.';
-    }
-    if (items.some((it) => it.itemType === 'vaccine' && !it.description.trim())) {
-      errs.items = 'Please select or type a vaccine name for every vaccine line item.';
-    }
-    if (validLines.some((it) => (it.itemType === 'medicine' || it.category === 'Medication') && numMin(it.qty, 0) <= 0)) {
-      errs.items = 'Medicine items must have a quantity of at least 1 in stock.';
-    }
-    if (errs.owner || errs.items) {
-      setInvErr({ ...errs, form: 'Please fix the highlighted fields before saving.' });
+    if (errs.owner || errs.pet) {
+      setInvErr({ ...errs, form: 'Please select both Owner and Pet before saving.' });
       return;
     }
     setInvErr({});
@@ -924,18 +902,18 @@ export default function BillingPage() {
         </div>
       )}
       {/* Tab bar */}
-      <div className="flex gap-1 mb-5 bg-canvas rounded-xl p-1 w-fit">
+      <div className="flex gap-1 mb-5 bg-canvas rounded-xl p-1 w-fit max-w-full overflow-x-auto no-scrollbar">
         <button
           onClick={() => setTab('invoices')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === 'invoices' ? 'bg-white text-ink shadow-sm' : 'text-ink/50 hover:text-ink'}`}
+          className={`shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${tab === 'invoices' ? 'bg-white text-ink shadow-sm' : 'text-ink/50 hover:text-ink'}`}
         >
-          <Receipt className="w-4 h-4 inline mr-1.5 -mt-0.5" /> Invoices & Estimates
+          <Receipt className="w-4 h-4 shrink-0" /> Invoices &amp; Estimates
         </button>
         <button
           onClick={() => setTab('accounting')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === 'accounting' ? 'bg-white text-ink shadow-sm' : 'text-ink/50 hover:text-ink'}`}
+          className={`shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${tab === 'accounting' ? 'bg-white text-ink shadow-sm' : 'text-ink/50 hover:text-ink'}`}
         >
-          <Wallet className="w-4 h-4 inline mr-1.5 -mt-0.5" /> Accounting
+          <Wallet className="w-4 h-4 shrink-0" /> Accounting
         </button>
       </div>
 
@@ -951,12 +929,12 @@ export default function BillingPage() {
 
           {/* Doc filter + new buttons */}
           <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
-            <div className="flex gap-1 bg-canvas rounded-lg p-1">
+            <div className="flex gap-1 bg-canvas rounded-lg p-1 w-fit max-w-full overflow-x-auto no-scrollbar">
               {(['all', 'Invoice', 'Estimate', 'Credit Note'] as DocFilter[]).map((f) => (
                 <button
                   key={f}
                   onClick={() => setDocFilter(f)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${docFilter === f ? 'bg-white text-ink shadow-sm' : 'text-ink/50 hover:text-ink'}`}
+                  className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${docFilter === f ? 'bg-white text-ink shadow-sm' : 'text-ink/50 hover:text-ink'}`}
                 >
                   {f === 'all' ? 'All' : f === 'Credit Note' ? 'Credit Notes' : f + 's'}
                 </button>
@@ -1317,12 +1295,14 @@ export default function BillingPage() {
             </Field>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Field label="Pet">
+            <Field label="Pet" required error={invErr.pet}>
               <Select
                 value={invForm.petId}
+                error={!!invErr.pet}
                 onChange={(e) => {
                   const petId = e.target.value;
                   setInv('petId', petId);
+                  if (petId) setInvErr((prev) => ({ ...prev, pet: undefined }));
                   const p = db.pets.find((x) => x.id === petId);
                   if (p?.ownerId && !invForm.ownerId) {
                     setInv('ownerId', p.ownerId);

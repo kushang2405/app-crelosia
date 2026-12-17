@@ -169,7 +169,7 @@ export function PetProfileDrawer({ pet, owner, appointments, invoices, db, onClo
               </div>
               <div className="text-xs text-ink/50 mt-0.5">
                 {isHuman
-                  ? `${pet.gender} · Blood Group: ${pet.bloodGroup || 'Unknown'}${pet.occupation ? ` · ${pet.occupation}` : ''}`
+                  ? `${pet.gender} · Blood Group: ${pet.bloodGroup || 'Unknown'}`
                   : `${pet.species} · ${pet.breed || 'Mixed'} · ${pet.gender} · ${pet.color || 'N/A'}`}
               </div>
               <div className="flex items-center gap-2 mt-1.5 flex-wrap">
@@ -200,7 +200,7 @@ export function PetProfileDrawer({ pet, owner, appointments, invoices, db, onClo
 
         {/* Tab bar */}
         <div className="sticky top-14 bg-white border-b border-line px-5 py-2.5 z-10">
-          <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
             {tabs.map((t) => (
               <button
                 key={t.id}

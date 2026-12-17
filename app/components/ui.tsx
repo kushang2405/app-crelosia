@@ -236,7 +236,7 @@ export function Tabs<T extends string>({
   return (
     <div
       role="tablist"
-      className={`inline-flex max-w-full gap-1 overflow-x-auto p-1 rounded-[14px] bg-ink/[0.055] dark:bg-white/[0.07] border border-ink/[0.05] dark:border-white/[0.06] [scrollbar-width:thin] ${className}`}
+      className={`flex w-fit max-w-full gap-1 overflow-x-auto no-scrollbar p-1 rounded-[14px] bg-ink/[0.055] dark:bg-white/[0.07] border border-ink/[0.05] dark:border-white/[0.06] ${className}`}
     >
       {tabs.map((t) => {
         const active = t.key === value;

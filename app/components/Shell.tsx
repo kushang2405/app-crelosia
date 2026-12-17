@@ -3,13 +3,13 @@
 import { ReactNode, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShieldAlert, MoreHorizontal } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { motion } from 'motion/react';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import { Modal, Field, Input, Button } from './ui';
 import { useRequireAuth, changePassword } from '../lib/auth';
-import { canAccessModule, navForContext, type Module } from '../lib/platform';
+import { canAccessModule, type Module } from '../lib/platform';
 import { useFeatures } from '../lib/features';
 import { useHospital, isPageAllowed } from '../lib/hospital';
 import { APPLE_SPRINGS, useAppleReducedMotion } from '../lib/apple-motion';
@@ -57,8 +57,6 @@ export default function Shell({
 
   const permitted = !module || (canAccessModule(user.role, module) && !isFeatureDisabled);
 
-  const navTabs = navForContext(user.role, hospital, features).slice(0, 4);
-
   const handleChangePassword = async () => {
     setPwError('');
     setPwSuccess(false);
@@ -98,7 +96,7 @@ export default function Shell({
           onPasswordChange={() => setPwOpen(true)}
           onOpenMobileNav={() => setMobileNavOpen(true)}
         />
-        <main className="flex-1 px-4 pt-5 pb-24 sm:px-6 md:px-7 lg:pt-6 lg:pb-10 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 px-4 pt-5 pb-8 sm:px-6 md:px-7 lg:pt-6 lg:pb-10 max-w-[1440px] w-full mx-auto">
           {permitted ? (
             <motion.div
               key={pathname}
@@ -153,36 +151,6 @@ export default function Shell({
           )}
         </main>
       </div>
-
-      {/* Native iOS / iPadOS Bottom Tab Bar on Mobile */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 px-2 apple-glass border-t border-ink/[0.08] dark:border-white/[0.1] flex items-center justify-around">
-        {navTabs.map((item) => {
-          const active = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
-          const Icon = item.DisplayIcon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] py-1 px-2 rounded-xl transition-colors active:scale-95 ${
-                active ? 'text-plum' : 'text-ink/50'
-              }`}
-            >
-              <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-semibold truncate max-w-[68px]">
-                {item.displayLabel.split(' ')[0]}
-              </span>
-            </Link>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => setMobileNavOpen(true)}
-          className="flex flex-col items-center justify-center gap-0.5 min-w-[56px] py-1 px-2 rounded-xl text-ink/50 active:scale-95"
-        >
-          <MoreHorizontal className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">More</span>
-        </button>
-      </nav>
 
       <Modal open={pwOpen} onClose={() => { setPwOpen(false); setPwError(''); setPwSuccess(false); }} title="Change password">
         <div className="space-y-3">

@@ -552,12 +552,12 @@ export default function GroomingPage() {
   const tabBtn = (t: Tab, label: string, Icon: typeof Scissors) => (
     <button
       onClick={() => setTab(t)}
-      className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+      className={`flex items-center shrink-0 whitespace-nowrap gap-2 px-3 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
         tab === t ? 'bg-plum text-white' : 'text-ink/60 hover:bg-lilac/50 hover:text-ink'
       }`}
     >
-      <Icon className="w-4 h-4" />
-      {label}
+      <Icon className="w-4 h-4 shrink-0" />
+      <span>{label}</span>
     </button>
   );
 
@@ -692,9 +692,9 @@ export default function GroomingPage() {
 
   return (
     <Shell module="grooming" title="Grooming" subtitle="Grooming appointments, services, and revenue tracking">
-      <div className="px-6 py-6 max-w-7xl mx-auto">
+      <div className="max-w-7xl mx-auto space-y-5">
         {/* Header */}
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-ink">Grooming Management</h1>
             <p className="text-sm text-ink/50 mt-0.5">Book appointments, track services, and monitor revenue</p>
@@ -727,7 +727,7 @@ export default function GroomingPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1.5 mb-4 p-1 bg-canvas rounded-xl border border-line w-fit">
+        <div className="flex gap-1.5 mb-4 p-1 bg-canvas rounded-xl border border-line w-fit max-w-full overflow-x-auto no-scrollbar">
           {tabBtn('appointments', 'Appointments', Scissors)}
           {tabBtn('history', 'Service History', History)}
           {tabBtn('revenue', 'Revenue', DollarSign)}

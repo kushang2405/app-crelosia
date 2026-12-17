@@ -16,7 +16,7 @@ const bloodGroupOptions = ['Unknown', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+'
 const maritalOptions = ['Single', 'Married', 'Divorced', 'Widowed', 'Prefer not to say'];
 
 const defaultForm = {
-  ownerName: '', phone: '',
+  ownerName: '', phone: '', email: '', portalPassword: '',
   petName: '', species: 'Dog', breed: '', gender: 'Male', color: '',
   birthDate: '', weight: '', height: '', bloodGroup: 'Unknown',
   sterilized: false, allergies: '', conditions: '', dietType: 'Standard',
@@ -31,6 +31,7 @@ const defaultForm = {
 export default function PatientsPage() {
   const { db, create, update, remove } = useDB();
   const { hospital, isHuman } = useHospital();
+  const patientSignupOpen = hospital?.features?.patientSignup !== false;
   const { settings } = useSettings();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -39,11 +40,13 @@ export default function PatientsPage() {
   const [editPet, setEditPet] = useState<Pet | null>(null);
   const [editOwnerObj, setEditOwnerObj] = useState<Owner | null>(null);
   const [ownerOpen, setOwnerOpen] = useState(false);
-  const [ownerForm, setOwnerForm] = useState({ name: '', phone: '', address: '', occupation: '', notes: '' });
+  const [ownerForm, setOwnerForm] = useState({ name: '', phone: '', email: '', address: '', occupation: '', notes: '' });
   const [selectedOwnerId, setSelectedOwnerId] = useState<string>('');
   const [form, setForm] = useState(defaultForm);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [ownerErrors, setOwnerErrors] = useState<Record<string, string>>({});
+  const [patientSaveError, setPatientSaveError] = useState('');
+  const [ownerSaveError, setOwnerSaveError] = useState('');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -101,8 +104,10 @@ export default function PatientsPage() {
 
   const openNew = () => {
     setEditPet(null);
+    setEditOwnerObj(null);
     setSelectedOwnerId('');
     setFormErrors({});
+    setPatientSaveError('');
     setForm({
       ...defaultForm,
       species: isHuman ? 'Human' : 'Dog',
@@ -114,11 +119,19 @@ export default function PatientsPage() {
   const openEditOwner = (o: Owner) => {
     setEditOwnerObj(o);
     setOwnerErrors({});
-    setOwnerForm({ name: o.name, phone: o.phone, address: o.address ?? '', occupation: o.occupation ?? '', notes: o.notes ?? '' });
+    setOwnerSaveError('');
+    setOwnerForm({
+      name: o.name,
+      phone: o.phone,
+      email: o.email ?? '',
+      address: o.address ?? '',
+      occupation: o.occupation ?? '',
+      notes: o.notes ?? '',
+    });
     setOwnerOpen(true);
   };
 
-  const saveOwner = () => {
+  const saveOwner = async () => {
     if (!editOwnerObj) return;
     const errs: Record<string, string> = {};
     if (!ownerForm.name?.trim()) errs.name = 'Please enter owner name';
@@ -127,16 +140,22 @@ export default function PatientsPage() {
       setOwnerErrors(errs);
       return;
     }
-    update('owners', editOwnerObj.id, {
-      name: ownerForm.name,
-      phone: ownerForm.phone,
-      address: ownerForm.address,
-      occupation: ownerForm.occupation,
-      notes: ownerForm.notes,
-    });
-    setOwnerOpen(false);
-    setEditOwnerObj(null);
-    setOwnerErrors({});
+    setOwnerSaveError('');
+    try {
+      await update('owners', editOwnerObj.id, {
+        name: ownerForm.name,
+        phone: ownerForm.phone,
+        ...(patientSignupOpen ? { email: ownerForm.email.trim().toLowerCase() } : {}),
+        address: ownerForm.address,
+        occupation: ownerForm.occupation,
+        notes: ownerForm.notes,
+      });
+      setOwnerOpen(false);
+      setEditOwnerObj(null);
+      setOwnerErrors({});
+    } catch (err) {
+      setOwnerSaveError((err as Error).message || 'Could not update owner.');
+    }
   };
 
   const openEdit = (p: Pet) => {
@@ -145,8 +164,9 @@ export default function PatientsPage() {
     setSelectedOwnerId(p.ownerId || '');
     setEditOwnerObj(o ?? null);
     setFormErrors({});
+    setPatientSaveError('');
     setForm({
-      ownerName: o?.name ?? '', phone: o?.phone ?? '',
+      ownerName: o?.name ?? '', phone: o?.phone ?? '', email: o?.email ?? '', portalPassword: '',
       petName: p.name, species: p.species, breed: p.breed, gender: p.gender,
       color: p.color ?? '', birthDate: p.birthDate, weight: String(p.weightKg),
       height: p.heightCm ? String(p.heightCm) : '', bloodGroup: p.bloodGroup ?? 'Unknown',
@@ -183,10 +203,16 @@ export default function PatientsPage() {
       if (!form.species?.trim()) errs.species = 'Please select species';
     }
 
+    if (patientSignupOpen && form.portalPassword.trim()) {
+      if (!form.email.trim()) errs.email = 'Enter an email address when setting a portal password';
+      if (form.portalPassword.trim().length < 6) errs.portalPassword = 'Password must be at least 6 characters';
+    }
+
     if (Object.keys(errs).length > 0) {
       setFormErrors(errs);
       return;
     }
+    setPatientSaveError('');
 
     const petData: Partial<Pet> = {
       name: form.petName, species: isHuman ? 'Human' : form.species, breed: isHuman ? '' : form.breed,
@@ -211,57 +237,77 @@ export default function PatientsPage() {
     };
 
     const resolvedOwnerName = isHuman ? (form.ownerName.trim() || form.petName.trim()) : form.ownerName;
+    const resolvedEmail = patientSignupOpen ? form.email.trim().toLowerCase() : '';
+    const resolvedPassword = patientSignupOpen && !editPet ? form.portalPassword.trim() : '';
 
-    let finalOwnerId = selectedOwnerId;
-    if (!finalOwnerId) {
-      let owner = db?.owners.find((o) => o.name.toLowerCase() === resolvedOwnerName.toLowerCase() && o.phone === form.phone);
-      if (!owner) {
-        const newOwnerObj: Owner = {
-          id: newId('own'),
-          customerId: `CUST-${String((db?.owners.length ?? 0) + 1).padStart(4, '0')}`,
-          name: resolvedOwnerName,
-          phone: form.phone,
-          email: '',
-          address: '',
-          dateOfBirth: isHuman ? form.birthDate : '',
-          occupation: isHuman ? form.occupation : '',
-          emergencyContacts: [],
-          familyMembers: [],
-          membershipPlan: 'None',
-          membershipSince: today(),
-          loyaltyPoints: 0,
-          creditBalance: 0,
-          communicationLog: [],
-          notifications: [],
-          feedback: [],
+    try {
+      let finalOwnerId = selectedOwnerId;
+      if (!finalOwnerId) {
+        let owner = db?.owners.find(
+          (o) =>
+            (resolvedEmail && o.email && o.email.toLowerCase() === resolvedEmail) ||
+            (o.name.toLowerCase() === resolvedOwnerName.toLowerCase() && o.phone === form.phone),
+        );
+        if (!owner) {
+          const newOwnerObj: Owner = {
+            id: newId('own'),
+            customerId: `CUST-${String((db?.owners.length ?? 0) + 1).padStart(4, '0')}`,
+            name: resolvedOwnerName,
+            phone: form.phone,
+            email: resolvedEmail,
+            ...(resolvedPassword ? { password: resolvedPassword, portalEnabled: true } : {}),
+            address: '',
+            dateOfBirth: isHuman ? form.birthDate : '',
+            occupation: isHuman ? form.occupation : '',
+            emergencyContacts: [],
+            familyMembers: [],
+            membershipPlan: 'None',
+            membershipSince: today(),
+            loyaltyPoints: 0,
+            creditBalance: 0,
+            communicationLog: [],
+            notifications: [],
+            feedback: [],
+            createdAt: today(),
+          };
+          owner = await create('owners', newOwnerObj);
+        }
+        finalOwnerId = owner.id;
+      }
+
+      if (editPet) {
+        await update('pets', editPet.id, { ...petData, ownerId: finalOwnerId });
+        if (editOwnerObj && editOwnerObj.id === finalOwnerId) {
+          const ownerPatch: Partial<Owner> = {};
+          if (resolvedOwnerName !== editOwnerObj.name) ownerPatch.name = resolvedOwnerName;
+          if (form.phone !== editOwnerObj.phone) ownerPatch.phone = form.phone;
+          if (patientSignupOpen && resolvedEmail !== (editOwnerObj.email || '').toLowerCase()) {
+            ownerPatch.email = resolvedEmail;
+          }
+          if (Object.keys(ownerPatch).length > 0) {
+            await update('owners', editOwnerObj.id, ownerPatch);
+          }
+        }
+      } else {
+        const pet: Pet = {
+          id: newId('pet'),
+          ownerId: finalOwnerId,
+          ...petData as any,
+          weightHistory: [],
+          photos: [],
+          documents: [],
           createdAt: today(),
         };
-        owner = await create('owners', newOwnerObj);
+        await create('pets', pet);
       }
-      finalOwnerId = owner.id;
+      setOpen(false);
+      setEditPet(null);
+      setEditOwnerObj(null);
+      setSelectedOwnerId('');
+      setFormErrors({});
+    } catch (err) {
+      setPatientSaveError((err as Error).message || 'Could not save patient record.');
     }
-
-    if (editPet) {
-      await update('pets', editPet.id, { ...petData, ownerId: finalOwnerId });
-      if (!selectedOwnerId && editOwnerObj && (resolvedOwnerName !== editOwnerObj.name || form.phone !== editOwnerObj.phone)) {
-        await update('owners', editOwnerObj.id, { name: resolvedOwnerName, phone: form.phone });
-      }
-    } else {
-      const pet: Pet = {
-        id: newId('pet'),
-        ownerId: finalOwnerId,
-        ...petData as any,
-        weightHistory: [],
-        photos: [],
-        documents: [],
-        createdAt: today(),
-      };
-      await create('pets', pet);
-    }
-    setOpen(false);
-    setEditPet(null);
-    setSelectedOwnerId('');
-    setFormErrors({});
   };
 
   const deletePet = async (id: string): Promise<boolean> => {
@@ -331,7 +377,7 @@ export default function PatientsPage() {
                       </div>
                       <div className="text-[11px] text-ink/50">
                         {isHuman
-                          ? `${p.gender}${p.bloodGroup && p.bloodGroup !== 'Unknown' ? ` · ${p.bloodGroup}` : ''}${p.occupation ? ` · ${p.occupation}` : ''}`
+                          ? `${p.gender}${p.bloodGroup && p.bloodGroup !== 'Unknown' ? ` · ${p.bloodGroup}` : ''}`
                           : `${p.species} · ${p.breed || 'Mixed'} · ${p.gender}`}
                       </div>
                     </div>
@@ -556,7 +602,12 @@ export default function PatientsPage() {
       )}
 
       {/* Add / Edit modal */}
-      <Modal open={open} onClose={() => { setOpen(false); setEditPet(null); setSelectedOwnerId(''); setFormErrors({}); }} title={editPet ? 'Edit patient' : 'Register a new patient'} wide>
+      <Modal open={open} onClose={() => { setOpen(false); setEditPet(null); setSelectedOwnerId(''); setFormErrors({}); setPatientSaveError(''); }} title={editPet ? 'Edit patient' : 'Register a new patient'} wide>
+        {patientSaveError && (
+          <div className="mb-3 rounded-xl border border-coral/25 bg-coral/10 px-3.5 py-2.5 text-xs font-medium text-coral">
+            {patientSaveError}
+          </div>
+        )}
         {isHuman ? (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -566,6 +617,18 @@ export default function PatientsPage() {
               <Field label="Contact Phone" required error={formErrors.phone}>
                 <Input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+91 98765 43210" />
               </Field>
+              {patientSignupOpen && (
+                <>
+                  <Field label="Portal Email" error={formErrors.email}>
+                    <Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="patient@example.com" />
+                  </Field>
+                  {!editPet && (
+                    <Field label="New Portal Password" error={formErrors.portalPassword} hint="Creation only · min 6 chars">
+                      <Input type="password" value={form.portalPassword} onChange={(e) => set('portalPassword', e.target.value)} placeholder="Set portal password" />
+                    </Field>
+                  )}
+                </>
+              )}
               <Field label="UHID / Patient ID">
                 <Input value={form.patientUid} onChange={(e) => set('patientUid', e.target.value)} placeholder="UHID-00001" />
               </Field>
@@ -590,7 +653,6 @@ export default function PatientsPage() {
               </Field>
               <Field label="Weight (kg)"><NumberInput step={0.1} min={0} value={form.weight} onChange={(e) => set('weight', e.target.value)} placeholder="68.5" /></Field>
               <Field label="Height (cm)"><NumberInput step={1} min={0} value={form.height} onChange={(e) => set('height', e.target.value)} placeholder="172" /></Field>
-              <Field label="Occupation"><Input value={form.occupation} onChange={(e) => set('occupation', e.target.value)} placeholder="Software Engineer" /></Field>
               <Field label="Referring Doctor"><Input value={form.referringDoctor} onChange={(e) => set('referringDoctor', e.target.value)} placeholder="Dr. Mehta" /></Field>
               <Field label="Allergies"><Input value={form.allergies} onChange={(e) => set('allergies', e.target.value)} placeholder="Penicillin, Peanuts, None known" /></Field>
               <Field label="Chronic Diseases"><Input value={form.chronicDiseases} onChange={(e) => set('chronicDiseases', e.target.value)} placeholder="Hypertension, Type 2 Diabetes" /></Field>
@@ -649,6 +711,9 @@ export default function PatientsPage() {
                     </div>
                     <div className="text-[11px] text-ink/60 mt-0.5">
                       Phone: {form.phone || db?.owners.find((o) => o.id === selectedOwnerId)?.phone || 'N/A'}
+                      {patientSignupOpen && (form.email || db?.owners.find((o) => o.id === selectedOwnerId)?.email)
+                        ? ` · ${form.email || db?.owners.find((o) => o.id === selectedOwnerId)?.email}`
+                        : ''}
                     </div>
                   </div>
                   <Button
@@ -658,6 +723,8 @@ export default function PatientsPage() {
                       setSelectedOwnerId('');
                       set('ownerName', '');
                       set('phone', '');
+                      set('email', '');
+                      set('portalPassword', '');
                     }}
                     className="text-xs text-plum hover:text-plum/80"
                   >
@@ -672,6 +739,16 @@ export default function PatientsPage() {
                   <Field label="Phone" required error={formErrors.phone}>
                     <Input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+1 415 555 0100" />
                   </Field>
+                  {patientSignupOpen && (
+                    <>
+                      <Field label="Portal Email" error={formErrors.email}>
+                        <Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="owner@example.com" />
+                      </Field>
+                      <Field label="New Portal Password" error={formErrors.portalPassword} hint="Creation only · min 6 chars">
+                        <Input type="password" value={form.portalPassword} onChange={(e) => set('portalPassword', e.target.value)} placeholder="Set portal password" />
+                      </Field>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -718,8 +795,13 @@ export default function PatientsPage() {
 
 
       {/* Edit owner modal */}
-      <Modal open={ownerOpen} onClose={() => { setOwnerOpen(false); setEditOwnerObj(null); setOwnerErrors({}); }} title="Edit owner">
+      <Modal open={ownerOpen} onClose={() => { setOwnerOpen(false); setEditOwnerObj(null); setOwnerErrors({}); setOwnerSaveError(''); }} title="Edit owner">
         <div className="space-y-4">
+          {ownerSaveError && (
+            <div className="rounded-xl border border-coral/25 bg-coral/10 px-3.5 py-2.5 text-xs font-medium text-coral">
+              {ownerSaveError}
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Full name" required error={ownerErrors.name}>
               <Input
@@ -741,7 +823,16 @@ export default function PatientsPage() {
                 placeholder="+1 415 555 0100"
               />
             </Field>
-            <Field label="Occupation"><Input value={ownerForm.occupation} onChange={(e) => setOwnerForm((f) => ({ ...f, occupation: e.target.value }))} placeholder="Teacher" /></Field>
+            {patientSignupOpen && (
+              <Field label="Portal Email">
+                <Input
+                  type="email"
+                  value={ownerForm.email}
+                  onChange={(e) => setOwnerForm((f) => ({ ...f, email: e.target.value }))}
+                  placeholder="owner@example.com"
+                />
+              </Field>
+            )}
           </div>
           <Field label="Address"><Textarea rows={2} value={ownerForm.address} onChange={(e) => setOwnerForm((f) => ({ ...f, address: e.target.value }))} placeholder="123 Main St, Springfield" /></Field>
           <Field label="Notes"><Textarea rows={2} value={ownerForm.notes} onChange={(e) => setOwnerForm((f) => ({ ...f, notes: e.target.value }))} placeholder="Additional notes about the owner…" /></Field>

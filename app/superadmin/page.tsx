@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { APPLE_SPRINGS } from '../lib/apple-motion';
+import SuperAdminWhatsAppTemplates from '../components/superadmin-wa-templates';
 import {
   Building2,
   MessageSquare,
@@ -70,6 +71,9 @@ type WhatsappConfigDraft = {
   verifyToken: string;
   defaultCountryCode: string;
   reminderTemplateName: string;
+  vaccineTemplateName: string;
+  groomingTemplateName: string;
+  prescriptionTemplateName: string;
   reportTemplateName: string;
   certificateTemplateName: string;
   templateLanguage: string;
@@ -160,9 +164,12 @@ const DEFAULT_WA_CONFIG: WhatsappConfigDraft = {
   phoneNumberId: '',
   businessAccountId: '',
   appSecret: '',
-  verifyToken: 'petcare-whatsapp-verify',
+  verifyToken: 'crelosia-whatsapp-verify',
   defaultCountryCode: '91',
   reminderTemplateName: 'appointment_reminder_24h',
+  vaccineTemplateName: 'vaccine_due_reminder',
+  groomingTemplateName: 'grooming_pickup_ready',
+  prescriptionTemplateName: 'crelosia_prescription',
   reportTemplateName: 'pet_report',
   certificateTemplateName: 'pet_certificate',
   templateLanguage: 'en',
@@ -260,7 +267,7 @@ export default function SuperAdminPage() {
   const router = useRouter();
   const user = useRequireAuth();
 
-  const [mainTab, setMainTab] = useState<'analytics' | 'hospitals'>('analytics');
+  const [mainTab, setMainTab] = useState<'analytics' | 'hospitals' | 'wa-templates'>('analytics');
   const [hospitals, setHospitals] = useState<HospitalAdminRecord[]>([]);
   const [analyticsRows, setAnalyticsRows] = useState<HospitalAnalyticsRow[]>([]);
   const [summary, setSummary] = useState<PlatformSummary | null>(null);
@@ -374,7 +381,24 @@ export default function SuperAdminPage() {
         xrayImaging: h.features?.xrayImaging !== false,
       },
       allowedPages: { ...DEFAULT_ALLOWED_PAGES, ...(h.allowedPages || {}) },
-      whatsappConfig: { ...DEFAULT_WA_CONFIG, ...(h.whatsappConfig || {}) },
+      whatsappConfig: {
+        accessToken: h.whatsappConfig?.accessToken || '',
+        phoneNumberId: h.whatsappConfig?.phoneNumberId || '',
+        businessAccountId: h.whatsappConfig?.businessAccountId || '',
+        appSecret: h.whatsappConfig?.appSecret || '',
+        verifyToken:
+          !h.whatsappConfig?.verifyToken || h.whatsappConfig.verifyToken === 'petcare-whatsapp-verify'
+            ? DEFAULT_WA_CONFIG.verifyToken
+            : h.whatsappConfig.verifyToken,
+        defaultCountryCode: h.whatsappConfig?.defaultCountryCode || DEFAULT_WA_CONFIG.defaultCountryCode,
+        reminderTemplateName: h.whatsappConfig?.reminderTemplateName || DEFAULT_WA_CONFIG.reminderTemplateName,
+        vaccineTemplateName: h.whatsappConfig?.vaccineTemplateName || DEFAULT_WA_CONFIG.vaccineTemplateName,
+        groomingTemplateName: h.whatsappConfig?.groomingTemplateName || DEFAULT_WA_CONFIG.groomingTemplateName,
+        prescriptionTemplateName: h.whatsappConfig?.prescriptionTemplateName || DEFAULT_WA_CONFIG.prescriptionTemplateName,
+        reportTemplateName: h.whatsappConfig?.reportTemplateName || DEFAULT_WA_CONFIG.reportTemplateName,
+        certificateTemplateName: h.whatsappConfig?.certificateTemplateName || DEFAULT_WA_CONFIG.certificateTemplateName,
+        templateLanguage: h.whatsappConfig?.templateLanguage || DEFAULT_WA_CONFIG.templateLanguage,
+      },
       adminName: h.adminName || '',
       doctorQualification: h.doctorQualification || '',
       adminEmail: h.adminEmail || '',
@@ -638,11 +662,11 @@ export default function SuperAdminPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-[12px] bg-ink/[0.055] p-1 border border-ink/[0.05]">
+          <div className="flex flex-wrap items-center gap-2 max-w-full">
+            <div className="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-[12px] bg-ink/[0.055] p-1 border border-ink/[0.05]">
               <button
                 onClick={() => setMainTab('analytics')}
-                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-xs font-semibold transition-colors active:scale-[0.98] ${
+                className={`relative shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-xs font-semibold transition-colors active:scale-[0.98] ${
                   mainTab === 'analytics' ? 'text-ink' : 'text-ink/60 hover:text-ink'
                 }`}
               >
@@ -655,12 +679,12 @@ export default function SuperAdminPage() {
                 )}
                 <span className="relative z-10 inline-flex items-center gap-1.5">
                   <BarChart3 className={`w-3.5 h-3.5 ${mainTab === 'analytics' ? 'text-plum' : ''}`} />
-                  Analytics & Reports
+                  Analytics &amp; Reports
                 </span>
               </button>
               <button
                 onClick={() => setMainTab('hospitals')}
-                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-xs font-semibold transition-colors active:scale-[0.98] ${
+                className={`relative shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-xs font-semibold transition-colors active:scale-[0.98] ${
                   mainTab === 'hospitals' ? 'text-ink' : 'text-ink/60 hover:text-ink'
                 }`}
               >
@@ -674,6 +698,24 @@ export default function SuperAdminPage() {
                 <span className="relative z-10 inline-flex items-center gap-1.5">
                   <Building2 className={`w-3.5 h-3.5 ${mainTab === 'hospitals' ? 'text-plum' : ''}`} />
                   Clients ({hospitals.length})
+                </span>
+              </button>
+              <button
+                onClick={() => setMainTab('wa-templates')}
+                className={`relative shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-xs font-semibold transition-colors active:scale-[0.98] ${
+                  mainTab === 'wa-templates' ? 'text-ink' : 'text-ink/60 hover:text-ink'
+                }`}
+              >
+                {mainTab === 'wa-templates' && (
+                  <motion.span
+                    layoutId="sa-main-tab"
+                    transition={APPLE_SPRINGS.snappy}
+                    className="absolute inset-0 rounded-[9px] bg-surface shadow-apple-sm border border-ink/[0.04]"
+                  />
+                )}
+                <span className="relative z-10 inline-flex items-center gap-1.5">
+                  <MessageSquare className={`w-3.5 h-3.5 ${mainTab === 'wa-templates' ? 'text-plum' : ''}`} />
+                  WhatsApp Templates
                 </span>
               </button>
             </div>
@@ -699,6 +741,7 @@ export default function SuperAdminPage() {
 
       <main className="max-w-7xl mx-auto p-4 md:p-8 space-y-6">
         {/* Search & Filter Row */}
+        {mainTab !== 'wa-templates' && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[240px] max-w-md">
             <Search className="w-4 h-4 text-ink/40 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -736,6 +779,7 @@ export default function SuperAdminPage() {
             )}
           </div>
         </div>
+        )}
 
         {loading ? (
           <div className="py-16 text-center text-sm text-ink/50">Loading platform metrics & client hospitals...</div>
@@ -939,7 +983,7 @@ export default function SuperAdminPage() {
               </div>
             </div>
           </>
-        ) : (
+        ) : mainTab === 'hospitals' ? (
           /* Client Hospitals Grid */
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredHospitals.map((h) => {
@@ -1075,6 +1119,8 @@ export default function SuperAdminPage() {
               );
             })}
           </div>
+        ) : (
+          <SuperAdminWhatsAppTemplates hospitals={hospitals} onToast={setToast} />
         )}
       </main>
 
@@ -1115,7 +1161,7 @@ export default function SuperAdminPage() {
             </div>
 
             {/* Modal Section Tabs */}
-            <div className="px-6 py-2.5 border-b border-line bg-canvas/50 flex flex-wrap gap-1.5">
+            <div className="px-6 py-2.5 border-b border-line bg-canvas/50 flex flex-nowrap overflow-x-auto no-scrollbar gap-1.5">
               {(
                 [
                   { id: 'profile', label: '1. Profile & Branding', icon: Palette },
@@ -1131,7 +1177,7 @@ export default function SuperAdminPage() {
                     key={tab.id}
                     type="button"
                     onClick={() => setModalTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    className={`inline-flex items-center shrink-0 whitespace-nowrap gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       modalTab === tab.id
                         ? 'bg-plum text-white shadow-sm'
                         : 'bg-white text-ink/70 border border-line hover:bg-lilac/40'
@@ -1666,7 +1712,7 @@ export default function SuperAdminPage() {
                             whatsappConfig: { ...form.whatsappConfig, verifyToken: e.target.value },
                           })
                         }
-                        placeholder="petcare-whatsapp-verify"
+                        placeholder="crelosia-whatsapp-verify"
                         className="w-full h-10 px-3 rounded-xl border border-line text-xs font-mono"
                       />
                     </div>
@@ -1702,7 +1748,7 @@ export default function SuperAdminPage() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-ink mb-1">Reminder Template Name</label>
+                      <label className="block text-xs font-semibold text-ink mb-1">Appointment Reminder Template</label>
                       <input
                         value={form.whatsappConfig.reminderTemplateName}
                         onChange={(e) =>
@@ -1711,6 +1757,52 @@ export default function SuperAdminPage() {
                             whatsappConfig: { ...form.whatsappConfig, reminderTemplateName: e.target.value },
                           })
                         }
+                        placeholder="appointment_reminder_24h"
+                        className="w-full h-10 px-3 rounded-xl border border-line text-xs font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1">Vaccination Due Template</label>
+                      <input
+                        value={form.whatsappConfig.vaccineTemplateName}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            whatsappConfig: { ...form.whatsappConfig, vaccineTemplateName: e.target.value },
+                          })
+                        }
+                        placeholder="vaccine_due_reminder"
+                        className="w-full h-10 px-3 rounded-xl border border-line text-xs font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1">Grooming Pickup Template</label>
+                      <input
+                        value={form.whatsappConfig.groomingTemplateName}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            whatsappConfig: { ...form.whatsappConfig, groomingTemplateName: e.target.value },
+                          })
+                        }
+                        placeholder="grooming_pickup_ready"
+                        className="w-full h-10 px-3 rounded-xl border border-line text-xs font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1">OPD &amp; Rx PDF Template</label>
+                      <input
+                        value={form.whatsappConfig.prescriptionTemplateName}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            whatsappConfig: { ...form.whatsappConfig, prescriptionTemplateName: e.target.value },
+                          })
+                        }
+                        placeholder="crelosia_prescription"
                         className="w-full h-10 px-3 rounded-xl border border-line text-xs font-mono"
                       />
                     </div>
@@ -1725,6 +1817,7 @@ export default function SuperAdminPage() {
                             whatsappConfig: { ...form.whatsappConfig, reportTemplateName: e.target.value },
                           })
                         }
+                        placeholder="pet_report"
                         className="w-full h-10 px-3 rounded-xl border border-line text-xs font-mono"
                       />
                     </div>
@@ -1739,6 +1832,7 @@ export default function SuperAdminPage() {
                             whatsappConfig: { ...form.whatsappConfig, certificateTemplateName: e.target.value },
                           })
                         }
+                        placeholder="pet_certificate"
                         className="w-full h-10 px-3 rounded-xl border border-line text-xs font-mono"
                       />
                     </div>

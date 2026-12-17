@@ -6,7 +6,7 @@ async function connectDB() {
   if (connected) return;
   const uri = process.env.MONGODB_URI;
   if (!uri) throw new Error('MONGODB_URI is not set in environment');
-  const dbName = process.env.MONGODB_DB || 'petcare_pro';
+  const dbName = process.env.MONGODB_DB || 'crelosia_pro';
   await mongoose.connect(uri, { dbName });
   connected = true;
   console.log(`[db] Connected to MongoDB database "${dbName}"`);
