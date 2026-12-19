@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import type { Prescription, Pet, Owner } from './api';
 import type { ClinicSettings } from './settings';
 import type { HospitalProfile } from './hospital';
-import { drawPdfClinicLogo, resolvePdfBrand } from './pdf-brand';
+import { drawPdfBrandFooter, drawPdfClinicLogo, resolvePdfBrand } from './pdf-brand';
 
 export function buildPrescriptionPdf(params: {
   prescription: Prescription;
@@ -212,5 +212,6 @@ export function buildPrescriptionPdf(params: {
   doc.setTextColor(100, 100, 115);
   doc.text(clinicName, pageWidth - 120, footerY + 26, { align: 'center' });
 
+  drawPdfBrandFooter(doc, 40);
   return doc;
 }

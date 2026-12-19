@@ -21,6 +21,37 @@ router.use(authRequired, requireRootSuperAdmin);
 
 const ALLOWED_THEMES = ['light', 'dark', 'plum', 'coral'];
 
+function parseOptionalCoord(val) {
+  if (val === undefined || val === null || String(val).trim() === '') return null;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : null;
+}
+
+function parseRadiusMeters(val, fallback = 300) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 10) return fallback;
+  return Math.round(num);
+}
+
+function computeAccessPeriod(startDateRaw, durationYearsRaw) {
+  const startDate = String(startDateRaw || '').trim();
+  const yearsNum = Number(durationYearsRaw);
+  const years = Number.isFinite(yearsNum) && yearsNum > 0 ? yearsNum : 1;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+    return { accessStartDate: '', accessDurationYears: years, accessEndDate: '' };
+  }
+  const [y, m, d] = startDate.split('-').map(Number);
+  const wholeYears = Math.floor(years);
+  const extraDays = Math.round((years - wholeYears) * 365);
+  const end = new Date(Date.UTC(y + wholeYears, m - 1, d + extraDays));
+  // Handle Feb 29 -> non-leap year rollover cleanly
+  if (extraDays === 0 && m === 2 && d === 29 && end.getUTCMonth() !== 1) {
+    end.setUTCMonth(1, 28);
+  }
+  const accessEndDate = end.toISOString().slice(0, 10);
+  return { accessStartDate: startDate, accessDurationYears: years, accessEndDate };
+}
+
 function sanitizeBranches(rawBranches, branchEnabled, branchLimit, fallbackHospital) {
   const limit = Math.max(1, Number(branchLimit || 1));
   if (!Array.isArray(rawBranches) || rawBranches.length === 0) {
@@ -31,6 +62,8 @@ function sanitizeBranches(rawBranches, branchEnabled, branchLimit, fallbackHospi
         phone: fallbackHospital.phone || '',
         email: fallbackHospital.email || '',
         address: fallbackHospital.address || '',
+        latitude: parseOptionalCoord(fallbackHospital.latitude),
+        longitude: parseOptionalCoord(fallbackHospital.longitude),
         status: 'Active',
       },
     ];
@@ -43,6 +76,8 @@ function sanitizeBranches(rawBranches, branchEnabled, branchLimit, fallbackHospi
       phone: String(b.phone || '').trim(),
       email: String(b.email || '').trim(),
       address: String(b.address || '').trim(),
+      latitude: parseOptionalCoord(b.latitude),
+      longitude: parseOptionalCoord(b.longitude),
       status: b.status === 'Inactive' ? 'Inactive' : 'Active',
     }));
 
@@ -245,6 +280,9 @@ router.post(
       slug,
       clinicType,
       address,
+      latitude,
+      longitude,
+      attendanceRadiusMeters,
       phone,
       email,
       logoDataUrl,
@@ -261,6 +299,8 @@ router.post(
       doctorQualification,
       adminEmail,
       password,
+      accessStartDate,
+      accessDurationYears,
     } = req.body || {};
 
     if (!name || !String(name).trim()) {
@@ -289,6 +329,8 @@ router.post(
       phone,
       email,
       address,
+      latitude,
+      longitude,
     });
 
     const { features: normFeatures, allowedPages: normPages } = normalizeFeaturesAndPages(
@@ -299,12 +341,20 @@ router.post(
     const sanitizedWa = sanitizeWhatsappConfig(whatsappConfig);
     const resolvedSlug = normalizeSlug(slug || name);
     const resolvedBooking = sanitizeBookingConfig(bookingConfig);
+    const defaultStart = new Date().toISOString().slice(0, 10);
+    const accessPeriod = computeAccessPeriod(accessStartDate || defaultStart, accessDurationYears || 1);
 
     const hospital = await Hospital.create({
       name: String(name).trim(),
       slug: resolvedSlug,
       clinicType: resolvedType,
       address: String(address || '').trim(),
+      latitude: parseOptionalCoord(latitude),
+      longitude: parseOptionalCoord(longitude),
+      attendanceRadiusMeters: parseRadiusMeters(attendanceRadiusMeters, 300),
+      accessStartDate: accessPeriod.accessStartDate,
+      accessDurationYears: accessPeriod.accessDurationYears,
+      accessEndDate: accessPeriod.accessEndDate,
       phone: String(phone || '').trim(),
       email: String(email || normalizedEmail).trim(),
       logoDataUrl: String(logoDataUrl || ''),
@@ -408,6 +458,9 @@ router.put(
       slug,
       clinicType,
       address,
+      latitude,
+      longitude,
+      attendanceRadiusMeters,
       phone,
       email,
       logoDataUrl,
@@ -425,6 +478,8 @@ router.put(
       doctorQualification,
       adminEmail,
       password,
+      accessStartDate,
+      accessDurationYears,
     } = req.body || {};
 
     if (name !== undefined && String(name).trim()) hospital.name = String(name).trim();
@@ -435,6 +490,14 @@ router.put(
     }
     if (clinicType === 'human' || clinicType === 'veterinary') hospital.clinicType = clinicType;
     if (address !== undefined) hospital.address = String(address || '').trim();
+    if (latitude !== undefined) hospital.latitude = parseOptionalCoord(latitude);
+    if (longitude !== undefined) hospital.longitude = parseOptionalCoord(longitude);
+    if (attendanceRadiusMeters !== undefined) {
+      hospital.attendanceRadiusMeters = parseRadiusMeters(
+        attendanceRadiusMeters,
+        hospital.attendanceRadiusMeters || 300,
+      );
+    }
     if (phone !== undefined) hospital.phone = String(phone || '').trim();
     if (email !== undefined) hospital.email = String(email || '').trim();
     if (logoDataUrl !== undefined) hospital.logoDataUrl = String(logoDataUrl || '');
@@ -504,6 +567,20 @@ router.put(
     }
     if (doctorQualification !== undefined) {
       hospital.doctorQualification = String(doctorQualification || '').trim();
+    }
+    if (accessStartDate !== undefined || accessDurationYears !== undefined) {
+      const nextStart =
+        accessStartDate !== undefined
+          ? String(accessStartDate || '').trim()
+          : hospital.accessStartDate || '';
+      const nextYears =
+        accessDurationYears !== undefined
+          ? accessDurationYears
+          : hospital.accessDurationYears || 1;
+      const accessPeriod = computeAccessPeriod(nextStart, nextYears);
+      hospital.accessStartDate = accessPeriod.accessStartDate;
+      hospital.accessDurationYears = accessPeriod.accessDurationYears;
+      hospital.accessEndDate = accessPeriod.accessEndDate;
     }
 
     // Update linked admin staff account if requested

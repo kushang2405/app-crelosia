@@ -5,7 +5,7 @@ import {
   Plus, Edit2, Trash2, Stethoscope, Clock, User, Heart, Activity,
   ShieldCheck, ClipboardList, FileText, Syringe, Home, Repeat,
   ChevronDown, ChevronUp, AlertTriangle, AlertCircle, CheckCircle2, X, Printer,
-  Calendar, Users, FlaskRound, Pill, ClipboardCheck, BedDouble,
+  Calendar, Users, FlaskRound, Pill, ClipboardCheck, BedDouble, FileDown,
 } from 'lucide-react';
 import Shell from '../components/Shell';
 import { Card, Button, EmptyState, Modal, Field, Input, Select, Textarea, NumberInput, DatePicker, TimeInput, Checkbox, Badge, Tabs } from '../components/ui';
@@ -13,6 +13,8 @@ import { useDB, Surgery, StaffAssignment, EquipmentItem, AnesthesiaVital, Recove
 import { useHospital } from '../lib/hospital';
 import { useSettings } from '../lib/settings';
 import { localDateISO, localTimeHHMM, nextQuarterHourHHMM, confirmDelete } from '../lib/helpers';
+import { openPdfBlobInNewTab } from '../lib/report-pdf';
+import { buildSurgeryConsentPdf, type SurgeryConsentInput } from '../lib/surgery-consent-pdf';
 
 const statuses = ['Scheduled', 'Pre-op', 'In surgery', 'Recovery', 'Completed', 'Cancelled'] as const;
 const procedureTypes = ['Planned', 'Emergency'] as const;
@@ -93,7 +95,7 @@ const blankForm = () => ({
 
 export default function SurgeriesPage() {
   const { db, create, update, remove } = useDB();
-  const { hospital } = useHospital();
+  const { hospital, isHuman } = useHospital();
   const { settings } = useSettings();
   const clinicTitle = hospital?.name || settings.clinicName || 'Clinic Portal';
   const clinicAddr = hospital?.address || settings.address || '';
@@ -110,12 +112,126 @@ export default function SurgeriesPage() {
   const [petFilter, setPetFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [printS, setPrintS] = useState<Surgery | null>(null);
+  const [consentOpen, setConsentOpen] = useState(false);
+  const [consentSurgeryId, setConsentSurgeryId] = useState<string>('');
+  const [consentPetId, setConsentPetId] = useState<string>('');
+  const [consentForm, setConsentForm] = useState<SurgeryConsentInput>({
+    surgeryNumber: '',
+    procedureName: '',
+    date: localDateISO(),
+    time: '',
+    theater: theaters[0],
+    anesthesiaType: 'General Anesthesia',
+    surgeonName: '',
+    doctorQualification: '',
+    signatoryName: '',
+    signatoryRelationship: 'Owner',
+    signatoryPhone: '',
+    signatoryAddress: '',
+    petName: '',
+    petSpeciesBreed: '',
+    petGenderWeight: '',
+    emergencyPhone: '',
+    riskNotes: '',
+    fastingHours: 8,
+    estimatedCost: '',
+    consentSigned: false,
+    consentDate: localDateISO(),
+  });
 
   const petName = (id: string) => db?.pets.find((p) => p.id === id)?.name ?? 'Unknown';
   const petOf = (id: string) => db?.pets.find((p) => p.id === id);
   const ownerOf = (petId: string) => {
     const pet = db?.pets.find((p) => p.id === petId);
     return pet ? db?.owners.find((o) => o.id === pet.ownerId)?.name ?? '' : '';
+  };
+
+  const openConsentModal = (surgery?: Surgery | null, overridePetId?: string) => {
+    const targetPetId = surgery?.petId || overridePetId || form.petId || db?.pets[0]?.id || '';
+    const pet = db?.pets.find((p) => p.id === targetPetId);
+    const owner = pet ? db?.owners.find((o) => o.id === pet.ownerId) : undefined;
+    const surgeonName =
+      surgery?.staff.find((st) => st.role === 'Surgeon')?.staffName ||
+      form.staff.find((st) => st.role === 'Surgeon')?.staffName ||
+      vetNames[0] ||
+      hospital?.adminName ||
+      'Attending Surgeon';
+    setConsentSurgeryId(surgery?.id || '');
+    setConsentPetId(targetPetId);
+    setConsentForm({
+      surgeryNumber: surgery?.surgeryNumber || (editS?.surgeryNumber ?? ''),
+      procedureName: surgery?.procedureName || form.procedureName || '',
+      procedureType: surgery?.procedureType || form.procedureType,
+      date: surgery?.date || form.date || localDateISO(),
+      time: surgery?.time || form.time || '',
+      theater: surgery?.theater || form.theater || theaters[0],
+      anesthesiaType:
+        surgery?.anestheticProtocol ||
+        form.anestheticProtocol ||
+        (surgery?.maintenanceAgent ? `${surgery.inductionAgent || 'Induction'} / ${surgery.maintenanceAgent}` : 'General Anesthesia'),
+      surgeonName,
+      doctorQualification: hospital?.doctorQualification || '',
+      signatoryName: surgery?.consentSignedBy || owner?.name || pet?.name || '',
+      signatoryRelationship: isHuman ? 'Self / Legal Guardian' : 'Owner / Caretaker',
+      signatoryPhone: owner?.phone || '',
+      signatoryAddress: owner?.address || '',
+      petName: pet?.name || '',
+      petSpeciesBreed: isHuman
+        ? `${pet?.gender || '—'}${pet?.bloodGroup ? ` | Blood: ${pet.bloodGroup}` : ''}`
+        : [pet?.species, pet?.breed].filter(Boolean).join(' / '),
+      petGenderWeight: [pet?.gender, pet?.weightKg ? `${pet.weightKg} kg` : ''].filter(Boolean).join(' | '),
+      emergencyPhone: owner?.phone || '',
+      riskNotes: surgery?.consentNotes || form.consentNotes || '',
+      fastingHours: surgery?.fastingHours ?? form.fastingHours ?? 8,
+      estimatedCost: '',
+      consentSigned: surgery?.consentSigned ?? form.consentSigned ?? false,
+      consentDate: surgery?.consentDate || form.consentDate || localDateISO(),
+    });
+    setConsentOpen(true);
+  };
+
+  const handleGenerateConsentPdf = (downloadOnly = false) => {
+    const pet = db?.pets.find((p) => p.id === consentPetId);
+    const owner = pet ? db?.owners.find((o) => o.id === pet.ownerId) : undefined;
+    const doc = buildSurgeryConsentPdf({
+      input: consentForm,
+      hospital,
+      settings,
+      pet,
+      owner,
+    });
+    const fileName = `${consentForm.surgeryNumber || consentForm.petName || 'surgery'}-consent-indemnity.pdf`
+      .toLowerCase()
+      .replace(/[^a-z0-9.-]+/g, '-');
+    if (downloadOnly) {
+      doc.save(fileName);
+    } else {
+      openPdfBlobInNewTab(doc.output('blob'));
+    }
+  };
+
+  const handleMarkConsentSigned = () => {
+    const signedBy = consentForm.signatoryName.trim() || ownerOf(consentPetId) || 'Owner';
+    const signedDate = consentForm.consentDate || localDateISO();
+    if (consentSurgeryId) {
+      update('surgeries', consentSurgeryId, {
+        consentSigned: true,
+        consentSignedBy: signedBy,
+        consentDate: signedDate,
+        consentNotes: consentForm.riskNotes || '',
+      });
+    }
+    if (open && (!consentSurgeryId || editS?.id === consentSurgeryId)) {
+      setForm((prev) => ({
+        ...prev,
+        consentSigned: true,
+        consentSignedBy: signedBy,
+        consentDate: signedDate,
+        consentNotes: consentForm.riskNotes || prev.consentNotes,
+      }));
+    }
+    setConsentForm((prev) => ({ ...prev, consentSigned: true, consentSignedBy: signedBy, consentDate: signedDate }));
+    setConsentOpen(false);
   };
 
   const set = (k: string, v: string | number | boolean) => setForm((f) => ({ ...f, [k]: v }));
@@ -352,10 +468,13 @@ export default function SurgeriesPage() {
     <div class="section"><div class="row"><b>Outcome:</b> ${printS.outcome}</div>
     ${printS.followUpDate ? `<div class="row"><b>Follow-up:</b> ${printS.followUpDate} - ${printS.followUpNotes}</div>` : ''}
     </div>
-    <div class="footer">
-      <div class="sig-line"></div>
-      <div class="sig-name">${printS.staff.find((s) => s.role === 'Surgeon')?.staffName ?? ''}</div>
-      <div style="font-size:11px;color:#666">Surgeon, ${clinicTitle}</div>
+    <div class="footer" style="display:flex;justify-content:space-between;align-items:flex-end;text-align:right">
+      <div style="font-size:10px;color:#777;font-family:Helvetica,Arial,sans-serif;text-align:left">Document created on crelosia.com</div>
+      <div>
+        <div class="sig-line"></div>
+        <div class="sig-name">${printS.staff.find((s) => s.role === 'Surgeon')?.staffName ?? ''}</div>
+        <div style="font-size:11px;color:#666">Surgeon, ${clinicTitle}</div>
+      </div>
     </div>
     </body></html>`);
     win.document.close();
@@ -394,6 +513,9 @@ export default function SurgeriesPage() {
         )}
         <div className="flex-1" />
         <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => openConsentModal(null)}>
+            <ShieldCheck className="w-4 h-4 text-plum" /> Consent Form
+          </Button>
           <Button onClick={openNew}><Plus className="w-4 h-4" /> New surgery</Button>
         </div>
       </div>
@@ -452,8 +574,16 @@ export default function SurgeriesPage() {
                     </button>
                   </div>
                   <div className="flex items-center gap-1 transition-opacity shrink-0">
-                    <button onClick={() => setPrintS(s)} className="w-7 h-7 rounded-lg hover:bg-canvas text-ink/40 hover:text-ink flex items-center justify-center transition-colors" title="Print report">
-                      <Printer className="w-5 h-5" />
+                    <button
+                      onClick={() => openConsentModal(s)}
+                      className="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-lilac/60 hover:bg-lilac text-plum text-[11px] font-semibold transition-colors"
+                      title="Pre-Surgery Informed Consent & Indemnity Form PDF"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Consent</span>
+                    </button>
+                    <button onClick={() => setPrintS(s)} className="w-7 h-7 rounded-lg hover:bg-canvas text-ink/40 hover:text-ink flex items-center justify-center transition-colors" title="Print surgery report">
+                      <Printer className="w-4 h-4" />
                     </button>
                     <button onClick={() => openEdit(s)} className="w-7 h-7 rounded-lg hover:bg-canvas text-ink/40 hover:text-ink flex items-center justify-center transition-colors" title="Edit">
                       <Edit2 className="w-3.5 h-3.5" />
@@ -509,7 +639,16 @@ export default function SurgeriesPage() {
 
                     {/* Consent */}
                     <div className="rounded-lg border border-line bg-white p-3">
-                      <div className="text-[11px] font-semibold text-ink/50 uppercase tracking-wide mb-2 flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5" /> Consent</div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <div className="text-[11px] font-semibold text-ink/50 uppercase tracking-wide flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5" /> Consent &amp; Risk Indemnity</div>
+                        <button
+                          type="button"
+                          onClick={() => openConsentModal(s)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-plum hover:underline"
+                        >
+                          <FileDown className="w-3.5 h-3.5" /> Print / Download Consent PDF
+                        </button>
+                      </div>
                       <div className="text-xs text-ink/60">
                         {s.consentSigned ? `Signed by ${s.consentSignedBy} on ${s.consentDate}` : 'Not yet signed'}
                       </div>
@@ -693,7 +832,12 @@ export default function SurgeriesPage() {
 
               {/* Consent */}
               <div className="border-t border-line pt-3">
-                <div className="text-[11px] font-semibold text-ink/50 uppercase tracking-wide mb-2 flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5" /> Consent Form</div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div className="text-[11px] font-semibold text-ink/50 uppercase tracking-wide flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5" /> Pre-Op Consent &amp; Indemnity Form</div>
+                  <Button size="sm" variant="outline" onClick={() => openConsentModal(editS, form.petId)}>
+                    <FileDown className="w-3.5 h-3.5 text-plum" /> Print / Download Consent PDF
+                  </Button>
+                </div>
                 <div className="space-y-2">
                   <Checkbox checked={form.consentSigned} onChange={(e) => set('consentSigned', e.target.checked)} label="Consent form signed" />
                   {form.consentSigned && (
@@ -895,6 +1039,157 @@ export default function SurgeriesPage() {
             </div>
           </div>
         )}
+      </Modal>
+      {/* Pre-Surgery Informed Consent & Risk Indemnity Modal */}
+      <Modal
+        open={consentOpen}
+        onClose={() => setConsentOpen(false)}
+        title="Pre-Surgery Informed Consent & Risk Indemnity Form"
+        wide
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
+            Generates a formal printable consent &amp; indemnity paper stating anesthesia, intraoperative, and post-operative risks and releasing the clinic/doctors upon signed authorization.
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <Field label={isHuman ? 'Patient' : 'Pet / Patient'}>
+              <Select
+                value={consentPetId}
+                onChange={(e) => {
+                  const pid = e.target.value;
+                  setConsentPetId(pid);
+                  const pet = db.pets.find((p) => p.id === pid);
+                  const owner = pet ? db.owners.find((o) => o.id === pet.ownerId) : undefined;
+                  setConsentForm((prev) => ({
+                    ...prev,
+                    petName: pet?.name || '',
+                    petSpeciesBreed: isHuman
+                      ? `${pet?.gender || '—'}${pet?.bloodGroup ? ` | Blood: ${pet.bloodGroup}` : ''}`
+                      : [pet?.species, pet?.breed].filter(Boolean).join(' / '),
+                    petGenderWeight: [pet?.gender, pet?.weightKg ? `${pet.weightKg} kg` : ''].filter(Boolean).join(' | '),
+                    signatoryName: owner?.name || pet?.name || prev.signatoryName,
+                    signatoryPhone: owner?.phone || prev.signatoryPhone,
+                    signatoryAddress: owner?.address || prev.signatoryAddress,
+                    emergencyPhone: owner?.phone || prev.emergencyPhone,
+                  }));
+                }}
+              >
+                <option value="">Select {isHuman ? 'patient' : 'pet'}…</option>
+                {db.pets.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}{!isHuman && p.species ? ` (${p.species})` : ''}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            <Field label={isHuman ? 'Patient / Guardian Name' : 'Owner / Caretaker Name'}>
+              <Input
+                value={consentForm.signatoryName}
+                onChange={(e) => setConsentForm((f) => ({ ...f, signatoryName: e.target.value }))}
+                placeholder="Full name of signatory"
+              />
+            </Field>
+
+            <Field label="Relationship">
+              <Input
+                value={consentForm.signatoryRelationship || ''}
+                onChange={(e) => setConsentForm((f) => ({ ...f, signatoryRelationship: e.target.value }))}
+                placeholder={isHuman ? 'Self / Parent / Guardian' : 'Owner / Caretaker'}
+              />
+            </Field>
+
+            <Field label="Contact Phone">
+              <Input
+                value={consentForm.signatoryPhone}
+                onChange={(e) => setConsentForm((f) => ({ ...f, signatoryPhone: e.target.value }))}
+                placeholder="Phone number"
+              />
+            </Field>
+
+            <Field label="Planned Procedure / Operation">
+              <Input
+                value={consentForm.procedureName}
+                onChange={(e) => setConsentForm((f) => ({ ...f, procedureName: e.target.value }))}
+                placeholder="e.g. Tumor Excision / Laparotomy"
+              />
+            </Field>
+
+            <Field label="Anesthesia Type">
+              <Select
+                value={consentForm.anesthesiaType}
+                onChange={(e) => setConsentForm((f) => ({ ...f, anesthesiaType: e.target.value }))}
+              >
+                <option value="General Anesthesia">General Anesthesia</option>
+                <option value="Sedation + Local Anesthesia">Sedation + Local Anesthesia</option>
+                <option value="Local Anesthesia">Local Anesthesia</option>
+                <option value="Spinal / Regional Anesthesia">Spinal / Regional Anesthesia</option>
+                <option value="No Anesthesia / Physical Restraint">No Anesthesia / Physical Restraint</option>
+              </Select>
+            </Field>
+
+            <Field label="Surgeon / Attending Doctor">
+              <Input
+                value={consentForm.surgeonName}
+                onChange={(e) => setConsentForm((f) => ({ ...f, surgeonName: e.target.value }))}
+                placeholder="Doctor name"
+              />
+            </Field>
+
+            <Field label="Operation Date">
+              <DatePicker
+                value={consentForm.date}
+                onChange={(e) => setConsentForm((f) => ({ ...f, date: e.target.value }))}
+                allowPast
+              />
+            </Field>
+
+            <Field label="Estimated Cost (Optional)">
+              <Input
+                value={consentForm.estimatedCost || ''}
+                onChange={(e) => setConsentForm((f) => ({ ...f, estimatedCost: e.target.value }))}
+                placeholder="e.g. ₹8,500 - ₹12,000"
+              />
+            </Field>
+          </div>
+
+          <Field label="Address">
+            <Input
+              value={consentForm.signatoryAddress || ''}
+              onChange={(e) => setConsentForm((f) => ({ ...f, signatoryAddress: e.target.value }))}
+              placeholder="Owner / Patient residential address"
+            />
+          </Field>
+
+          <Field label="Specific Clinical Risks / Comorbidities Note (Shown on Consent Paper)">
+            <Textarea
+              rows={2}
+              value={consentForm.riskNotes || ''}
+              onChange={(e) => setConsentForm((f) => ({ ...f, riskNotes: e.target.value }))}
+              placeholder="e.g. High-risk ASA Grade III due to age / cardiac murmur; owner briefed regarding intraoperative & post-op mortality risks."
+            />
+          </Field>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
+            <div>
+              {consentSurgeryId && (
+                <Button variant="soft" onClick={handleMarkConsentSigned}>
+                  <CheckCircle2 className="w-4 h-4 text-plum" /> Mark Consent Signed &amp; Save
+                </Button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="ghost" onClick={() => setConsentOpen(false)}>Close</Button>
+              <Button variant="outline" onClick={() => handleGenerateConsentPdf(true)}>
+                <FileDown className="w-4 h-4 text-plum" /> Download PDF
+              </Button>
+              <Button onClick={() => handleGenerateConsentPdf(false)}>
+                <Printer className="w-4 h-4" /> Open / Print PDF
+              </Button>
+            </div>
+          </div>
+        </div>
       </Modal>
     </Shell>
   );

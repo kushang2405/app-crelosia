@@ -1,17 +1,60 @@
 import { authFetch } from './auth';
 import type { LeaveRequest, Staff } from './api';
+import type { HospitalProfile } from './hospital';
 
-// Actual hospital location (commented for testing):
-export const HOSPITAL_LOCATION = {
-  latitude: 21.2052,
-  longitude: 72.8374,
-  radiusMeters: 300,
+export type GeoFenceTarget = {
+  latitude: number;
+  longitude: number;
+  radiusMeters: number;
+  sourceLabel: string;
 };
-// export const HOSPITAL_LOCATION = {
-//   latitude: 21.1528,
-//   longitude: 72.8310,
-//   radiusMeters: 150,
-// };
+
+export function resolveHospitalGeoFence(
+  hospital: HospitalProfile | null | undefined,
+  staffBranch?: string,
+): GeoFenceTarget | null {
+  if (!hospital) return null;
+  const radiusMeters =
+    typeof hospital.attendanceRadiusMeters === 'number' && hospital.attendanceRadiusMeters >= 10
+      ? hospital.attendanceRadiusMeters
+      : 300;
+
+  if (staffBranch && Array.isArray(hospital.branches)) {
+    const matched = hospital.branches.find(
+      (b) => b.name.toLowerCase() === staffBranch.toLowerCase(),
+    );
+    if (
+      matched &&
+      typeof matched.latitude === 'number' &&
+      Number.isFinite(matched.latitude) &&
+      typeof matched.longitude === 'number' &&
+      Number.isFinite(matched.longitude)
+    ) {
+      return {
+        latitude: matched.latitude,
+        longitude: matched.longitude,
+        radiusMeters,
+        sourceLabel: `${matched.name} (${hospital.name})`,
+      };
+    }
+  }
+
+  if (
+    typeof hospital.latitude === 'number' &&
+    Number.isFinite(hospital.latitude) &&
+    typeof hospital.longitude === 'number' &&
+    Number.isFinite(hospital.longitude)
+  ) {
+    return {
+      latitude: hospital.latitude,
+      longitude: hospital.longitude,
+      radiusMeters,
+      sourceLabel: hospital.name || 'the clinic',
+    };
+  }
+
+  return null;
+}
 
 export const LEAVE_TYPES: LeaveRequest['type'][] = [
   'Annual', 'Sick', 'Personal', 'Maternity', 'Paternity', 'Bereavement', 'Unpaid', 'Compensatory',
@@ -30,8 +73,9 @@ export function distanceMeters(lat1: number, lon1: number, lat2: number, lon2: n
   return 2 * 6371000 * Math.asin(Math.sqrt(a));
 }
 
-export function isAtHospital(latitude: number, longitude: number): boolean {
-  return distanceMeters(latitude, longitude, HOSPITAL_LOCATION.latitude, HOSPITAL_LOCATION.longitude) <= HOSPITAL_LOCATION.radiusMeters;
+export function isAtHospital(latitude: number, longitude: number, target: GeoFenceTarget | null): boolean {
+  if (!target) return true;
+  return distanceMeters(latitude, longitude, target.latitude, target.longitude) <= target.radiusMeters;
 }
 
 export type PunchType = 'in' | 'out' | 'break_start' | 'break_end';

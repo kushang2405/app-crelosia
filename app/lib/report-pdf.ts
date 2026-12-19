@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { drawCrelosiaLogoMark, drawPdfBrandFooter } from './pdf-brand';
 import { applyBioDefaults, applyCbcReferenceRanges, formatPetAge, normalizeReferenceRange, normalizeResultValue, resultInRange } from './report-parser';
 import type { ReportAnalyte, ReportDraft, ReportType } from './report-types';
 
@@ -50,7 +51,7 @@ function drawHeaderSection(doc: jsPDF, draft: ReportDraft): number {
   const { owner, pet, patientDetails } = draft;
   const isHuman = Boolean(draft.isHuman || pet?.species === 'Human');
 
-  // 1. Logo on Left Side (or Clinic Name fallback when no logo is uploaded)
+  // 1. Logo on Left Side (falls back to Crelosia logo when no clinic logo is uploaded)
   const logo = draft.logoDataUrl || '';
   const logoTop = 25;
   const targetLogoH = 54;
@@ -66,13 +67,11 @@ function drawHeaderSection(doc: jsPDF, draft: ReportDraft): number {
       doc.addImage(logo, format, 38, logoTop, logoW, logoH);
       logoBottom = logoTop + logoH;
     } catch {
-      logoBottom = logoTop + 54;
+      drawCrelosiaLogoMark(doc, 38, logoTop, targetLogoH);
+      logoBottom = logoTop + targetLogoH;
     }
-  } else if (draft.clinicName) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
-    doc.setTextColor(...IN_RANGE_COLOR);
-    doc.text(doc.splitTextToSize(draft.clinicName, 92), 38, 46);
+  } else {
+    drawCrelosiaLogoMark(doc, 38, logoTop, targetLogoH);
   }
 
   // 2. Patient Details on Right Side - vertically centered in line with the logo
@@ -562,20 +561,37 @@ function drawOtherTable(
 
   // 3. Test Rows
   rows.forEach((row) => {
+    if (cursor > 710) {
+      doc.addPage();
+      cursor = drawPageStart(doc, draft);
+      doc.setFillColor(232, 244, 248);
+      doc.setDrawColor(20, 30, 45);
+      doc.rect(38, cursor - 13, 516, 20, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(...TEXT_COLOR);
+      doc.text('Test Name', colX.testName, cursor);
+      doc.text('Observed Value', colX.observedValue, cursor);
+      doc.text('Unit', colX.unit, cursor);
+      doc.text('Reference Range', colX.referenceRange, cursor);
+      cursor += 24;
+    }
+
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(...TEXT_COLOR);
-    doc.text(row.name, colX.testName, cursor);
+    const wrappedName = doc.splitTextToSize(row.name, 190) as string[];
+    doc.text(wrappedName, colX.testName, cursor);
 
     // Observed value with colon: ": 2.3"
     const valText = row.result ? `: ${row.result}` : ': —';
     const normalized = normalizedRow(row);
     drawResult(doc, valText, normalized.inRange, colX.observedValue, cursor);
 
-    doc.text(row.unit || '—', colX.unit, cursor);
-    doc.text(row.referenceRange || '—', colX.referenceRange, cursor);
+    doc.text((row.unit || '—').slice(0, 14), colX.unit, cursor);
+    doc.text(doc.splitTextToSize(row.referenceRange || '—', 100) as string[], colX.referenceRange, cursor);
 
-    cursor += 20;
+    cursor += Math.max(20, wrappedName.length * 11 + 8);
   });
 
   cursor += 12;
@@ -648,6 +664,7 @@ export function createReportPdf(draft: ReportDraft): Blob {
     const analytes = applyBioDefaults(draft.analytes);
     drawBioTable(doc, draft, analytes, y);
   }
+  drawPdfBrandFooter(doc, 38);
   return doc.output('blob');
 }
 

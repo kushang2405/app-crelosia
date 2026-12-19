@@ -8,12 +8,13 @@ import {
 import Shell from '../components/Shell';
 import { Card, Button, EmptyState, StatCard, DateInput } from '../components/ui';
 import { useDB } from '../lib/store';
-import { useAuth } from '../lib/auth';
+import { authFetch, useAuth } from '../lib/auth';
+import { useHospital, type HospitalProfile } from '../lib/hospital';
 import {
   punchAttendance,
   isLateCheckIn,
   type PunchType,
-  HOSPITAL_LOCATION, distanceMeters, isAtHospital, localDate,
+  resolveHospitalGeoFence, distanceMeters, isAtHospital, localDate,
 } from '../lib/attendance';
 import type { Staff } from '../lib/api';
 
@@ -29,6 +30,7 @@ function formatMinutes(mins: number): string {
 export default function AttendancePage() {
   const { user, loading } = useAuth();
   const { db, update, refresh } = useDB();
+  const { hospital, updateHospital } = useHospital();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [location, setLocation] = useState<{ lat: number; lon: number } | null>(null);
@@ -69,16 +71,32 @@ export default function AttendancePage() {
   }, []);
 
   useEffect(() => {
+    if (loading || !user || user.isRootSuperAdmin) return;
+    authFetch('/hospital/me')
+      .then((fresh) => {
+        if (fresh) updateHospital(fresh as HospitalProfile);
+      })
+      .catch(() => {
+        // fallback to cached hospital profile
+      });
+  }, [loading, user, updateHospital]);
+
+  useEffect(() => {
     // Only request location for staff members who need to punch in/out
     // Super Admins only view attendance reports and should NEVER be prompted for location
     if (loading || isSuperAdmin || !user) return;
     requestLocation();
   }, [requestLocation, loading, isSuperAdmin, user]);
 
-  const distFromHospital = location
-    ? Math.round(distanceMeters(location.lat, location.lon, HOSPITAL_LOCATION.latitude, HOSPITAL_LOCATION.longitude))
-    : null;
-  const atHospital = location ? isAtHospital(location.lat, location.lon) : false;
+  const targetGeo = useMemo(
+    () => resolveHospitalGeoFence(hospital, myStaff?.branch),
+    [hospital, myStaff?.branch],
+  );
+  const distFromHospital =
+    location && targetGeo
+      ? Math.round(distanceMeters(location.lat, location.lon, targetGeo.latitude, targetGeo.longitude))
+      : null;
+  const atHospital = location ? isAtHospital(location.lat, location.lon, targetGeo) : false;
 
   const handlePunch = async (type: PunchType) => {
     if (!location) {
@@ -431,14 +449,22 @@ export default function AttendancePage() {
                 )}
                 {locationStatus === 'granted' && atHospital && (
                   <>
-                    <p className="text-sm font-medium text-plum">You are at the hospital</p>
-                    <p className="text-xs text-ink/50 mt-0.5">{distFromHospital}m from the hospital — you can punch in, out, or record breaks.</p>
+                    <p className="text-sm font-medium text-plum">
+                      {targetGeo ? 'You are at the hospital' : 'Location detected'}
+                    </p>
+                    <p className="text-xs text-ink/50 mt-0.5">
+                      {targetGeo
+                        ? `${distFromHospital}m from ${targetGeo.sourceLabel} (within ${targetGeo.radiusMeters}m) — you can punch in, out, or record breaks.`
+                        : 'Clinic GPS geo-fence coordinates not restricted — location verified, you can punch in, out, or record breaks.'}
+                    </p>
                   </>
                 )}
                 {locationStatus === 'granted' && !atHospital && (
                   <>
                     <p className="text-sm font-medium text-amber-700">You are not at the hospital</p>
-                    <p className="text-xs text-amber-700/80 mt-0.5">{distFromHospital}m from the hospital. You need to arrive at the hospital to punch in, out, or record breaks.</p>
+                    <p className="text-xs text-amber-700/80 mt-0.5">
+                      {distFromHospital}m from {targetGeo?.sourceLabel || 'the hospital'} (allowed within {targetGeo?.radiusMeters || 300}m). Move closer to punch in, out, or record breaks.
+                    </p>
                   </>
                 )}
                 {locationStatus === 'denied' && (

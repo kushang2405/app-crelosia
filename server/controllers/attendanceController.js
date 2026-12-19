@@ -1,12 +1,45 @@
 const crypto = require('crypto');
 const asyncHandler = require('../middleware/asyncHandler');
 const Staff = require('../models/Staff');
+const Hospital = require('../models/Hospital');
 
-// Hospital geo-fencing location (Surat)
-const HOSPITAL = { latitude: 21.2052, longitude: 72.8374, radiusMeters: 300 };
+const DEFAULT_RADIUS_METERS = 300;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
 const LEAVE_TYPES = ['Annual', 'Sick', 'Personal', 'Maternity', 'Paternity', 'Bereavement', 'Unpaid', 'Compensatory'];
+
+function resolveTargetCoordinates(hospital, staffBranch) {
+  const radiusMeters =
+    Number.isFinite(Number(hospital?.attendanceRadiusMeters)) && Number(hospital.attendanceRadiusMeters) >= 10
+      ? Number(hospital.attendanceRadiusMeters)
+      : DEFAULT_RADIUS_METERS;
+
+  if (staffBranch && Array.isArray(hospital?.branches)) {
+    const matched = hospital.branches.find(
+      (b) => b && b.name && b.name.toLowerCase() === String(staffBranch).toLowerCase(),
+    );
+    if (
+      matched &&
+      typeof matched.latitude === 'number' &&
+      Number.isFinite(matched.latitude) &&
+      typeof matched.longitude === 'number' &&
+      Number.isFinite(matched.longitude)
+    ) {
+      return { latitude: matched.latitude, longitude: matched.longitude, radiusMeters };
+    }
+  }
+
+  if (
+    typeof hospital?.latitude === 'number' &&
+    Number.isFinite(hospital.latitude) &&
+    typeof hospital?.longitude === 'number' &&
+    Number.isFinite(hospital.longitude)
+  ) {
+    return { latitude: hospital.latitude, longitude: hospital.longitude, radiusMeters };
+  }
+
+  return null;
+}
 
 function distanceMeters(lat1, lon1, lat2, lon2) {
   const toRad = (d) => (d * Math.PI) / 180;
@@ -51,13 +84,29 @@ const punch = asyncHandler(async (req, res) => {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
     return res.status(400).json({ error: 'LOCATION_REQUIRED', message: 'Location is required for attendance' });
   }
-  if (distanceMeters(latitude, longitude, HOSPITAL.latitude, HOSPITAL.longitude) > HOSPITAL.radiusMeters) {
-    return res.status(403).json({ error: 'NOT_AT_HOSPITAL', message: 'You need to arrive at the hospital to punch in, out, or record break.' });
-  }
 
   const staff = await Staff.findById(req.user.sub);
   if (!staff) {
     return res.status(404).json({ error: 'NOT_FOUND', message: 'Staff member not found' });
+  }
+
+  let hospital = null;
+  if (staff.hospitalId && staff.hospitalId !== 'default') {
+    hospital = await Hospital.findById(staff.hospitalId).lean().catch(() => null);
+  }
+  if (!hospital) {
+    hospital = await Hospital.findOne({ isDefault: true }).lean().catch(() => null);
+  }
+
+  const targetCoords = resolveTargetCoordinates(hospital, staff.branch);
+  if (targetCoords) {
+    const dist = Math.round(distanceMeters(latitude, longitude, targetCoords.latitude, targetCoords.longitude));
+    if (dist > targetCoords.radiusMeters) {
+      return res.status(403).json({
+        error: 'NOT_AT_HOSPITAL',
+        message: `You are ${dist}m away from ${hospital?.name || 'the clinic'}. Move within ${targetCoords.radiusMeters}m to punch in, out, or record breaks.`,
+      });
+    }
   }
 
   const record = staff.attendance.find((a) => a.date === targetDate);

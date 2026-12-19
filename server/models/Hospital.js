@@ -8,6 +8,8 @@ const BranchSubSchema = new mongoose.Schema(
     phone: { type: String, default: '' },
     email: { type: String, default: '' },
     address: { type: String, default: '' },
+    latitude: { type: Number, default: null },
+    longitude: { type: Number, default: null },
     status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
   },
   { _id: false },
@@ -41,6 +43,9 @@ const HospitalSchema = new mongoose.Schema(
     slug: { type: String, default: '', trim: true, lowercase: true, index: true },
     clinicType: { type: String, enum: ['veterinary', 'human'], default: 'veterinary' },
     address: { type: String, default: '' },
+    latitude: { type: Number, default: null },
+    longitude: { type: Number, default: null },
+    attendanceRadiusMeters: { type: Number, default: 300, min: 10 },
     phone: { type: String, default: '' },
     email: { type: String, default: '' },
     logoDataUrl: { type: String, default: '' },
@@ -87,6 +92,10 @@ const HospitalSchema = new mongoose.Schema(
     doctorQualification: { type: String, default: '' },
     adminEmail: { type: String, default: '' },
     adminStaffId: { type: String, default: '' },
+
+    accessStartDate: { type: String, default: '' },
+    accessDurationYears: { type: Number, default: 1, min: 0 },
+    accessEndDate: { type: String, default: '' },
 
     bookingConfig: {
       enabled: { type: Boolean, default: true },

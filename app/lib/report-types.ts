@@ -3,11 +3,32 @@ import type { Owner, Pet } from './api';
 export type ReportType = 'BIO' | 'CBC' | 'OTHER';
 
 export const VET_OTHER_TEST_TYPES = [
+  'COMPLETE URINALYSIS',
+  'FECAL / STOOL EXAMINATION',
+  'BLOOD SMEAR / HEMOPARASITE',
+  'ELECTROLYTES & BLOOD GAS',
+  'COAGULATION PROFILE (PT / aPTT)',
+  'PANCREATITIS (cPL / fPL)',
+  'RENAL EARLY MARKER (SDMA & UPC)',
+  'PARVO / DISTEMPER / CORONA RAPID',
+  'TICK FEVER / 4DX RAPID PANEL',
+  'FELINE VIRAL PANEL (FeLV / FIV / FPV)',
+  'SKIN SCRAPING & DERMATOLOGY',
+  'CULTURE & ANTIBIOTIC SENSITIVITY',
+  'FNAC / CYTOLOGY & BIOPSY',
   'CANINE FREE T4',
-  'Canine Progesterone',
-  'TROPONIN-I',
-  'CANINE TSH',
   'CANINE TT4',
+  'CANINE TSH',
+  'FELINE TOTAL T4',
+  'Canine Progesterone',
+  'CORTISOL (ACTH / LDDST)',
+  'TROPONIN-I',
+  'NT-proBNP (CANINE / FELINE)',
+  'BILE ACIDS (PRE & POST-PRANDIAL)',
+  'SERUM FRUCTOSAMINE',
+  'CANINE CRP / FELINE SAA',
+  'RADIOLOGY (X-RAY) REPORT',
+  'ULTRASOUND (USG / ECHO) REPORT',
 ] as const;
 
 export const HUMAN_OTHER_TEST_TYPES = [
@@ -95,6 +116,303 @@ Increased canine TSH may support primary hypothyroidism when associated with low
 Low Total T4: Hypothyroidism
 
 High Total T4: Hyperthyroidism`,
+  },
+  'FELINE TOTAL T4': {
+    name: 'FELINE TOTAL T4',
+    section: 'FELINE THYROID',
+    testName: 'Feline Total T4 (TT4)',
+    unit: 'µg/dL',
+    referenceRange: '0.8-4.7',
+    interpretation: `Interpretation (Feline):
+< 0.8 µg/dL: Possible hypothyroidism or non-thyroidal illness (sick euthyroid)
+0.8 - 4.7 µg/dL: Normal euthyroid
+> 4.7 µg/dL: Consistent with Feline Hyperthyroidism (correlate with Free T4 and heart rate).`,
+  },
+  'NT-proBNP (CANINE / FELINE)': {
+    name: 'NT-proBNP (CANINE / FELINE)',
+    section: 'CARDIAC BIOMARKER',
+    testName: 'NT-proBNP',
+    unit: 'pmol/L',
+    referenceRange: '< 900',
+    interpretation: `Cardiac Stretch / Cardiomyopathy Screening:
+Dog: < 900 pmol/L Normal | 900 - 1800 Equivocal | > 1800 Significant myocardial stretch / CHF risk.
+Cat: < 100 pmol/L Normal | > 100 Abnormal — consider echocardiography.`,
+  },
+  'COMPLETE URINALYSIS': {
+    name: 'COMPLETE URINALYSIS',
+    section: 'URINALYSIS',
+    testName: 'Urine Specific Gravity (USG)',
+    unit: '',
+    referenceRange: '1.015-1.045',
+    rows: [
+      { testName: 'Color & Appearance', unit: '', referenceRange: 'Pale Yellow / Clear' },
+      { testName: 'Urine Specific Gravity (USG)', unit: '', referenceRange: '1.015-1.045' },
+      { testName: 'Urine pH', unit: '', referenceRange: '5.5-7.5' },
+      { testName: 'Protein (Dipstick)', unit: '', referenceRange: 'Negative' },
+      { testName: 'Glucose', unit: '', referenceRange: 'Negative' },
+      { testName: 'Ketones', unit: '', referenceRange: 'Negative' },
+      { testName: 'Bilirubin', unit: '', referenceRange: 'Negative / Trace' },
+      { testName: 'Blood / Hemoglobin', unit: '', referenceRange: 'Negative' },
+      { testName: 'Sediment RBC / WBC (HPF)', unit: '/hpf', referenceRange: '0-3' },
+      { testName: 'Crystals / Casts / Bacteria', unit: '', referenceRange: 'None seen' },
+    ],
+    interpretation: `Interpretation:
+Evaluate USG alongside serum BUN/Creatinine to distinguish pre-renal from renal azotemia. Presence of crystals/bacteria suggests UTI or urolithiasis; confirm via urine culture.`,
+  },
+  'FECAL / STOOL EXAMINATION': {
+    name: 'FECAL / STOOL EXAMINATION',
+    section: 'FECAL PARASITOLOGY',
+    testName: 'Fecal Floatation (Ova & Parasites)',
+    unit: '',
+    referenceRange: 'None seen',
+    rows: [
+      { testName: 'Consistency & Color', unit: '', referenceRange: 'Formed / Brown' },
+      { testName: 'Fecal Floatation (Helminth Ova)', unit: '', referenceRange: 'None seen' },
+      { testName: 'Giardia Antigen / Cysts', unit: '', referenceRange: 'Negative' },
+      { testName: 'Coccidia Oocysts', unit: '', referenceRange: 'Negative' },
+      { testName: 'Occult Blood', unit: '', referenceRange: 'Negative' },
+      { testName: 'Undigested Fat / Starch / Flora', unit: '', referenceRange: 'Normal flora' },
+    ],
+    interpretation: `Interpretation:
+Negative single fecal does not completely exclude intermittent shedding; repeat after deworming or if diarrhea persists.`,
+  },
+  'BLOOD SMEAR / HEMOPARASITE': {
+    name: 'BLOOD SMEAR / HEMOPARASITE',
+    section: 'BLOOD SMEAR MICROSCOPY',
+    testName: 'Babesia / Hemoparasite Screen',
+    unit: '',
+    referenceRange: 'Not Seen',
+    rows: [
+      { testName: 'Babesia spp. (B. canis / gibsoni)', unit: '', referenceRange: 'Not Seen' },
+      { testName: 'Ehrlichia / Anaplasma Morulae', unit: '', referenceRange: 'Not Seen' },
+      { testName: 'Hepatozoon / Trypanosoma / Microfilaria', unit: '', referenceRange: 'Not Seen' },
+      { testName: 'RBC Morphology (Anisocytosis / Polychromasia)', unit: '', referenceRange: 'Normal' },
+      { testName: 'Platelet Estimate & Clumping', unit: '', referenceRange: 'Adequate' },
+    ],
+    interpretation: `Interpretation:
+Microscopy sensitivity is lower in chronic/low-parasitemia tick fever. Correlate with CBC platelet count and PCR / 4Dx serology.`,
+  },
+  'ELECTROLYTES & BLOOD GAS': {
+    name: 'ELECTROLYTES & BLOOD GAS',
+    section: 'ELECTROLYTES & ACID-BASE',
+    testName: 'Sodium (Na+)',
+    unit: 'mmol/L',
+    referenceRange: '139-154',
+    rows: [
+      { testName: 'Sodium (Na+)', unit: 'mmol/L', referenceRange: '139-154' },
+      { testName: 'Potassium (K+)', unit: 'mmol/L', referenceRange: '3.6-5.5' },
+      { testName: 'Chloride (Cl-)', unit: 'mmol/L', referenceRange: '105-118' },
+      { testName: 'Ionized Calcium (iCa)', unit: 'mmol/L', referenceRange: '1.15-1.45' },
+      { testName: 'Total Calcium (Ca)', unit: 'mg/dL', referenceRange: '8.5-11.8' },
+      { testName: 'Phosphorus (P)', unit: 'mg/dL', referenceRange: '2.5-6.0' },
+      { testName: 'Venous pH / HCO3- / Lactate', unit: 'mmol/L', referenceRange: '7.35-7.45 / < 2.5' },
+    ],
+    interpretation: `Interpretation:
+Monitor Na+/K+ closely in Addisonian crisis, urethral obstruction, persistent vomiting/diarrhea, and IV fluid resuscitation.`,
+  },
+  'COAGULATION PROFILE (PT / aPTT)': {
+    name: 'COAGULATION PROFILE (PT / aPTT)',
+    section: 'COAGULATION PANEL',
+    testName: 'Prothrombin Time (PT)',
+    unit: 'sec',
+    referenceRange: '6.0-11.0',
+    rows: [
+      { testName: 'Prothrombin Time (PT)', unit: 'sec', referenceRange: '6.0-11.0' },
+      { testName: 'Activated Partial Thromboplastin Time (aPTT)', unit: 'sec', referenceRange: '10.0-18.0' },
+      { testName: 'Buccal Mucosal Bleeding Time (BMBT)', unit: 'min', referenceRange: '< 4.0' },
+      { testName: 'Fibrinogen / D-Dimer', unit: 'mg/dL', referenceRange: '150-350' },
+    ],
+    interpretation: `Pre-Operative & Bleeding Workup:
+Prolonged PT/aPTT indicates rodenticide toxicity, hepatic failure, DIC, or inherited clotting factor deficiency. Verify platelet count prior to surgery.`,
+  },
+  'PANCREATITIS (cPL / fPL)': {
+    name: 'PANCREATITIS (cPL / fPL)',
+    section: 'PANCREATIC LIPASE',
+    testName: 'Canine / Feline Spec PL (cPL / fPL)',
+    unit: 'µg/L',
+    referenceRange: '< 200',
+    rows: [
+      { testName: 'Spec cPL / fPL Rapid / Quantitative', unit: 'µg/L', referenceRange: '< 200' },
+      { testName: 'Serum Lipase (DGGR)', unit: 'U/L', referenceRange: '10-150' },
+    ],
+    interpretation: `Canine Spec cPL: < 200 µg/L Normal | 200-399 Equivocal | >= 400 Consistent with Pancreatitis.
+Feline Spec fPL: <= 3.5 µg/L Normal | >= 5.4 Consistent with Pancreatitis.`,
+  },
+  'RENAL EARLY MARKER (SDMA & UPC)': {
+    name: 'RENAL EARLY MARKER (SDMA & UPC)',
+    section: 'EARLY RENAL FUNCTION',
+    testName: 'SDMA (Symmetric Dimethylarginine)',
+    unit: 'µg/dL',
+    referenceRange: '0-14',
+    rows: [
+      { testName: 'SDMA (Symmetric Dimethylarginine)', unit: 'µg/dL', referenceRange: '0-14' },
+      { testName: 'Urine Protein : Creatinine Ratio (UPC)', unit: 'ratio', referenceRange: '< 0.2' },
+    ],
+    interpretation: `IRIS Staging Reference:
+SDMA > 14 µg/dL detects early GFR decline earlier than Creatinine.
+UPC: < 0.2 Non-proteinuric | 0.2-0.5 Borderline | > 0.5 Proteinuric (dogs).`,
+  },
+  'PARVO / DISTEMPER / CORONA RAPID': {
+    name: 'PARVO / DISTEMPER / CORONA RAPID',
+    section: 'CANINE RAPID VIRAL SCREEN',
+    testName: 'Canine Parvovirus (CPV Ag)',
+    unit: '',
+    referenceRange: 'Negative',
+    rows: [
+      { testName: 'Canine Parvovirus (CPV Ag - Fecal)', unit: '', referenceRange: 'Negative' },
+      { testName: 'Canine Coronavirus (CCV Ag - Fecal)', unit: '', referenceRange: 'Negative' },
+      { testName: 'Canine Distemper Virus (CDV Ag - Conj/Nasal)', unit: '', referenceRange: 'Negative' },
+    ],
+    interpretation: `Interpretation:
+Recent modified-live vaccination (within 5-14 days) can occasionally yield transient weak false-positive fecal CPV Ag. Isolate CPV/CDV-positive patients immediately.`,
+  },
+  'TICK FEVER / 4DX RAPID PANEL': {
+    name: 'TICK FEVER / 4DX RAPID PANEL',
+    section: 'VECTOR-BORNE / TICK PANEL',
+    testName: 'Ehrlichia canis Ab',
+    unit: '',
+    referenceRange: 'Negative',
+    rows: [
+      { testName: 'Ehrlichia canis / ewingii Antibody', unit: '', referenceRange: 'Negative' },
+      { testName: 'Anaplasma phagocytophilum / platys Ab', unit: '', referenceRange: 'Negative' },
+      { testName: 'Heartworm (Dirofilaria immitis) Antigen', unit: '', referenceRange: 'Negative' },
+      { testName: 'Lyme (Borrelia burgdorferi) / Babesia Ab', unit: '', referenceRange: 'Negative' },
+    ],
+    interpretation: `Interpretation:
+Positive antibody indicates exposure or active infection; correlate with CBC thrombocytopenia/anemia, PCR, and blood smear before starting doxycycline/imidocarb therapy.`,
+  },
+  'FELINE VIRAL PANEL (FeLV / FIV / FPV)': {
+    name: 'FELINE VIRAL PANEL (FeLV / FIV / FPV)',
+    section: 'FELINE INFECTIOUS SCREEN',
+    testName: 'Feline Leukemia Virus (FeLV Ag)',
+    unit: '',
+    referenceRange: 'Negative',
+    rows: [
+      { testName: 'FeLV (Feline Leukemia Virus Ag)', unit: '', referenceRange: 'Negative' },
+      { testName: 'FIV (Feline Immunodeficiency Virus Ab)', unit: '', referenceRange: 'Negative' },
+      { testName: 'FPV (Feline Panleukopenia Ag - Fecal)', unit: '', referenceRange: 'Negative' },
+      { testName: 'FCoV / Toxoplasma Antibody', unit: '', referenceRange: 'Negative' },
+    ],
+    interpretation: `Interpretation:
+Kittens < 6 months with FIV+ antibodies may carry maternal antibodies; retest after 6 months of age or confirm by PCR.`,
+  },
+  'SKIN SCRAPING & DERMATOLOGY': {
+    name: 'SKIN SCRAPING & DERMATOLOGY',
+    section: 'DERMATOLOGY MICROSCOPY',
+    testName: 'Deep Skin Scraping (Mites)',
+    unit: '',
+    referenceRange: 'None seen',
+    rows: [
+      { testName: 'Deep Skin Scraping (Demodex / Sarcoptes)', unit: '', referenceRange: 'None seen' },
+      { testName: 'KOH Mount / Wood’s Lamp / Fungal', unit: '', referenceRange: 'Negative' },
+      { testName: 'Ear / Skin Cytology (Malassezia / Cocci / Rods)', unit: '', referenceRange: 'Normal flora' },
+      { testName: 'Dermatophyte Culture (DTM)', unit: '', referenceRange: 'Negative' },
+    ],
+    interpretation: `Interpretation:
+Positive Malassezia (> 5 yeasts/OIF) or intracellular bacteria indicates secondary otitis/pyoderma requiring targeted topical/systemic therapy.`,
+  },
+  'CULTURE & ANTIBIOTIC SENSITIVITY': {
+    name: 'CULTURE & ANTIBIOTIC SENSITIVITY',
+    section: 'MICROBIOLOGY & AST',
+    testName: 'Specimen / Organism Isolated',
+    unit: '',
+    referenceRange: 'No growth',
+    rows: [
+      { testName: 'Sample Source & Organism Isolated', unit: '', referenceRange: 'No growth' },
+      { testName: 'Sensitive Antibiotics (S)', unit: '', referenceRange: 'Report list' },
+      { testName: 'Intermediate Antibiotics (I)', unit: '', referenceRange: '—' },
+      { testName: 'Resistant Antibiotics (R)', unit: '', referenceRange: '—' },
+    ],
+    interpretation: `Antimicrobial Stewardship Note:
+Select narrowest-spectrum sensitive antibiotic appropriate for infection site penetration and renal/hepatic status.`,
+  },
+  'FNAC / CYTOLOGY & BIOPSY': {
+    name: 'FNAC / CYTOLOGY & BIOPSY',
+    section: 'CYTOLOGY / HISTOPATHOLOGY',
+    testName: 'Site & Sample Adequacy',
+    unit: '',
+    referenceRange: 'Benign / Reactive',
+    rows: [
+      { testName: 'Anatomical Site & Gross Appearance', unit: '', referenceRange: '—' },
+      { testName: 'Microscopic Cellular Findings', unit: '', referenceRange: 'No atypia' },
+      { testName: 'Mitotic Index / Margins / Grade', unit: '', referenceRange: 'Clean / Low' },
+    ],
+    interpretation: `Interpretation:
+Correlate cytologic/histopathologic impression with surgical excision margins, regional lymph nodes, and staging imaging.`,
+  },
+  'CORTISOL (ACTH / LDDST)': {
+    name: 'CORTISOL (ACTH / LDDST)',
+    section: 'ADRENAL ENDOCRINE PANEL',
+    testName: 'Basal Serum Cortisol',
+    unit: 'µg/dL',
+    referenceRange: '1.0-5.0',
+    rows: [
+      { testName: 'Basal Cortisol (0 hr)', unit: 'µg/dL', referenceRange: '1.0-5.0' },
+      { testName: 'Post-ACTH (1 hr) / LDDST (4 hr)', unit: 'µg/dL', referenceRange: '6.0-18.0 / < 1.4' },
+      { testName: 'Post-LDDST (8 hr)', unit: 'µg/dL', referenceRange: '< 1.4' },
+    ],
+    interpretation: `Interpretation:
+Post-ACTH > 22 µg/dL supports Hyperadrenocorticism (Cushing's); Basal & Post-ACTH both < 2.0 µg/dL supports Hypoadrenocorticism (Addison's).`,
+  },
+  'BILE ACIDS (PRE & POST-PRANDIAL)': {
+    name: 'BILE ACIDS (PRE & POST-PRANDIAL)',
+    section: 'HEPATIC FUNCTION',
+    testName: 'Fasting (Pre-prandial) Bile Acids',
+    unit: 'µmol/L',
+    referenceRange: '< 15',
+    rows: [
+      { testName: 'Fasting (Pre-prandial) Bile Acids', unit: 'µmol/L', referenceRange: '< 15' },
+      { testName: '2-Hour Post-Prandial Bile Acids', unit: 'µmol/L', referenceRange: '< 25' },
+    ],
+    interpretation: `Interpretation:
+Markedly elevated fasting or post-prandial bile acids (> 25-30 µmol/L in absence of icterus) strongly suggest hepatobiliary dysfunction or portosystemic shunt (PSS).`,
+  },
+  'SERUM FRUCTOSAMINE': {
+    name: 'SERUM FRUCTOSAMINE',
+    section: 'GLYCEMIC CONTROL',
+    testName: 'Serum Fructosamine',
+    unit: 'µmol/L',
+    referenceRange: '190-365',
+    interpretation: `Reflects average blood glucose over the preceding 1-3 weeks (unaffected by stress hyperglycemia in cats):
+200-350 µmol/L: Good diabetic control | 350-450: Fair | > 500: Poor control / consider insulin adjustment.`,
+  },
+  'CANINE CRP / FELINE SAA': {
+    name: 'CANINE CRP / FELINE SAA',
+    section: 'ACUTE INFLAMMATION',
+    testName: 'Canine CRP / Feline SAA',
+    unit: 'mg/L',
+    referenceRange: '< 10',
+    interpretation: `Acute Phase Protein:
+Elevated Canine CRP (> 10 mg/L) or Feline SAA (> 5 mg/L) indicates active systemic inflammation, infection, or tissue injury and drops rapidly once treatment succeeds.`,
+  },
+  'RADIOLOGY (X-RAY) REPORT': {
+    name: 'RADIOLOGY (X-RAY) REPORT',
+    section: 'DIAGNOSTIC IMAGING (X-RAY)',
+    testName: 'Region & Views Acquired',
+    unit: '',
+    referenceRange: 'Normal anatomy',
+    rows: [
+      { testName: 'Anatomical Region & Projections', unit: '', referenceRange: 'Thorax / Abd / Ortho' },
+      { testName: 'Cardiopulmonary / Pleural / Bone Findings', unit: '', referenceRange: 'Unremarkable' },
+      { testName: 'Visceral / Soft Tissue Findings', unit: '', referenceRange: 'Normal silhouette' },
+    ],
+    interpretation: `Radiographic Impression:
+Correlate imaging findings with clinical signs, auscultation, and follow-up views as needed.`,
+  },
+  'ULTRASOUND (USG / ECHO) REPORT': {
+    name: 'ULTRASOUND (USG / ECHO) REPORT',
+    section: 'ULTRASOUND / ECHOCARDIOGRAPHY',
+    testName: 'Scan Focus & Liver / Spleen',
+    unit: '',
+    referenceRange: 'Normal echotexture',
+    rows: [
+      { testName: 'Liver, Gallbladder & Spleen', unit: '', referenceRange: 'Normal echogenicity' },
+      { testName: 'Kidneys, Adrenals & Urinary Bladder', unit: '', referenceRange: 'Normal CMD / No calculi' },
+      { testName: 'GI Tract / Uterus / Pregnancy / Cardiac EF%', unit: '', referenceRange: 'Unremarkable' },
+      { testName: 'Free Fluid / Lymphadenopathy', unit: '', referenceRange: 'None seen' },
+    ],
+    interpretation: `Sonographic Impression:
+Correlate ultrasound measurements and echotexture with hematology, urinalysis, and clinical follow-up.`,
   },
   'THYROID PROFILE (T3/T4/TSH)': {
     name: 'THYROID PROFILE (T3/T4/TSH)',

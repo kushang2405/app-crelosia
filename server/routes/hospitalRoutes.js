@@ -65,6 +65,14 @@ router.put(
         phone: String(b.phone || '').trim(),
         email: String(b.email || '').trim(),
         address: String(b.address || '').trim(),
+        latitude:
+          b.latitude !== undefined && b.latitude !== null && String(b.latitude).trim() !== '' && Number.isFinite(Number(b.latitude))
+            ? Number(b.latitude)
+            : null,
+        longitude:
+          b.longitude !== undefined && b.longitude !== null && String(b.longitude).trim() !== '' && Number.isFinite(Number(b.longitude))
+            ? Number(b.longitude)
+            : null,
         status: b.status === 'Inactive' ? 'Inactive' : 'Active',
       }));
 
@@ -117,6 +125,59 @@ router.put(
     hospital.markModified('bookingConfig');
     await hospital.save();
 
+    res.json(serializeHospitalForClient(hospital));
+  }),
+);
+
+router.put(
+  '/location',
+  asyncHandler(async (req, res) => {
+    if (req.user.isRootSuperAdmin) {
+      return res.status(400).json({ error: 'PLATFORM_ACCOUNT', message: 'Manage client locations from /superadmin.' });
+    }
+
+    const staff = await Staff.findById(req.user.sub).lean();
+    if (!staff || !['Super Admin', 'Admin', 'Clinic Owner', 'Branch Manager'].includes(staff.role)) {
+      return res.status(403).json({ error: 'FORBIDDEN', message: 'Insufficient permissions to update clinic location.' });
+    }
+
+    const hospital = await Hospital.findById(req.user.hospitalId);
+    if (!hospital) {
+      return res.status(404).json({ error: 'NOT_FOUND', message: 'Hospital not found' });
+    }
+
+    const { address, latitude, longitude, attendanceRadiusMeters } = req.body || {};
+    if (address !== undefined) {
+      hospital.address = String(address || '').trim();
+    }
+    if (latitude !== undefined) {
+      if (latitude === null || String(latitude).trim() === '') {
+        hospital.latitude = null;
+      } else {
+        const lat = Number(latitude);
+        if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+          return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Latitude must be between -90 and 90.' });
+        }
+        hospital.latitude = lat;
+      }
+    }
+    if (longitude !== undefined) {
+      if (longitude === null || String(longitude).trim() === '') {
+        hospital.longitude = null;
+      } else {
+        const lon = Number(longitude);
+        if (!Number.isFinite(lon) || lon < -180 || lon > 180) {
+          return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Longitude must be between -180 and 180.' });
+        }
+        hospital.longitude = lon;
+      }
+    }
+    if (attendanceRadiusMeters !== undefined) {
+      const r = Number(attendanceRadiusMeters);
+      hospital.attendanceRadiusMeters = Number.isFinite(r) && r >= 10 ? Math.round(r) : 300;
+    }
+
+    await hospital.save();
     res.json(serializeHospitalForClient(hospital));
   }),
 );

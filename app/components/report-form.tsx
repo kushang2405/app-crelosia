@@ -232,9 +232,10 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
           setNotice(`Reading photo ${i + 1} of ${photos.length} (${file.name})...`);
         }
         const dataUrl = await compressReportImage(file);
+        const ocrTargetType = reportType === 'CBC' ? 'CBC' : 'BIO';
         const result = (await authFetch('/ocr/extract', {
           method: 'POST',
-          body: JSON.stringify({ reportType, images: [{ name: file.name, dataUrl }] }),
+          body: JSON.stringify({ reportType: ocrTargetType, images: [{ name: file.name, dataUrl }] }),
         })) as OcrExtractResult;
 
         if (result.rows && Array.isArray(result.rows)) {
@@ -290,33 +291,34 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
     setNotice('');
   };
 
-  const handleReportTypeChange = (nextType: ReportType) => {
-    setReportType(nextType);
-    if (fieldErrors.analytes) setFieldErrors((prev) => ({ ...prev, analytes: '' }));
-    if (nextType === 'OTHER') {
-      const nextOther = (availableOtherTestTypes as readonly string[]).includes(otherTestType)
-        ? otherTestType
-        : availableOtherTestTypes[0];
-      setOtherTestType(nextOther);
-      setRows(buildOtherRows(nextOther));
-      const def = OTHER_TEST_DEFINITIONS[nextOther];
-      if (def) {
-        setInterpretation(def.interpretation);
-      }
-    } else if (isHuman) {
-      setRows(nextType === 'CBC' ? getDefaultHumanCbcRows() : getDefaultHumanBioRows());
-    } else {
-      setRows((current) => applyReferenceRanges(current.filter((r) => !['FREE T4', 'Canine Progesterone', 'Troponin-I', 'CANINE TSH', 'CANINE T4'].includes(r.name)), nextType, isHuman));
-    }
-  };
+  const selectedUnifiedType = reportType === 'OTHER' ? otherTestType : reportType;
 
-  const handleOtherTestTypeChange = (nextOther: OtherTestType) => {
+  const handleUnifiedReportTypeChange = (nextSelection: string) => {
+    if (fieldErrors.analytes) setFieldErrors((prev) => ({ ...prev, analytes: '' }));
+    if (nextSelection === 'BIO' || nextSelection === 'CBC') {
+      const nextType = nextSelection as ReportType;
+      setReportType(nextType);
+      setInterpretation('');
+      if (isHuman) {
+        setRows(nextType === 'CBC' ? getDefaultHumanCbcRows() : getDefaultHumanBioRows());
+      } else {
+        setRows((current) =>
+          applyReferenceRanges(
+            current.filter((r) => r.section === 'CBC' || r.section === 'Kidney Profile' || r.section === 'Liver Profile' || r.section === 'Pancreatic Profile' || r.section === 'Lipid Profile'),
+            nextType,
+            isHuman,
+          ),
+        );
+      }
+      return;
+    }
+
+    const nextOther = nextSelection as OtherTestType;
+    setReportType('OTHER');
     setOtherTestType(nextOther);
     setRows(buildOtherRows(nextOther));
     const def = OTHER_TEST_DEFINITIONS[nextOther];
-    if (def) {
-      setInterpretation(def.interpretation);
-    }
+    setInterpretation(def?.interpretation || '');
   };
 
   const generateAndSave = async () => {
@@ -428,23 +430,20 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
 
   return (
     <div>
-      <div className={`grid grid-cols-1 ${reportType === 'OTHER' ? 'md:grid-cols-4' : 'md:grid-cols-3'} gap-3 mb-5`}>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
         <Field label="Report type">
-          <Select value={reportType} onChange={(event) => handleReportTypeChange(event.target.value as ReportType)}>
-            <option value="BIO">{isHuman ? 'Biochemistry (LFT / KFT / Lipid / Glucose)' : 'BIO'}</option>
-            <option value="CBC">{isHuman ? 'CBC (Complete Blood Count)' : 'CBC'}</option>
-            <option value="OTHER">{isHuman ? 'Specialized Human Panel' : 'Other'}</option>
+          <Select
+            searchable
+            value={selectedUnifiedType}
+            onChange={(event) => handleUnifiedReportTypeChange(event.target.value)}
+          >
+            <option value="BIO">{isHuman ? 'Biochemistry (LFT / KFT / Lipid / Glucose)' : 'BIO — Biochemistry (Kidney / Liver / Lipid)'}</option>
+            <option value="CBC">{isHuman ? 'CBC (Complete Blood Count)' : 'CBC — Complete Blood Count'}</option>
+            {availableOtherTestTypes.map((t) => (
+              <option key={t} value={t}>{t}</option>
+            ))}
           </Select>
         </Field>
-        {reportType === 'OTHER' && (
-          <Field label="Test type">
-            <Select value={otherTestType} onChange={(event) => handleOtherTestTypeChange(event.target.value as OtherTestType)}>
-              {availableOtherTestTypes.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </Select>
-          </Field>
-        )}
         {!isHuman && (
           <Field label="Owner" required error={fieldErrors.owner}>
             <Select
@@ -494,9 +493,12 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
         </div>
       )}
 
-      {reportType !== 'OTHER' && (
-        <div className="grid gap-3 mb-5">
-          <Field label="Report photos" error={fieldErrors.analytes} className="rounded-xl border border-line bg-canvas/60  p-3">
+      <div className="grid gap-3 mb-5">
+        <Field
+          label={reportType === 'OTHER' ? 'Report photos (Optional OCR for printed analyzer tables)' : 'Report photos'}
+          error={fieldErrors.analytes}
+          className="rounded-xl border border-line bg-canvas/60 p-3"
+        >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-2 min-w-0">
                 <label className="flex items-center justify-center gap-2 min-h-11 px-4 rounded-lg border border-dashed border-plum/35 bg-lilac/30 text-sm text-plum cursor-pointer hover:bg-lilac transition-colors">
@@ -520,9 +522,8 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
               </ul>
             ) : <p className="text-xs text-ink/45">No photos added yet. Add them one at a time or select several.</p>}
             <p className="text-xs text-ink/55">{photos.length} of {MAX_PHOTOS} photos added</p>
-          </Field>
-        </div>
-      )}
+        </Field>
+      </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
         <Field label="Report date"><DateInput value={details.date} onChange={(event) => updateDetails('date', event.target.value)} allowPast /></Field>
@@ -574,7 +575,7 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
               <th className="text-left p-2">Unit</th>
               <th className="text-left p-2">Reference range</th>
               <th className="text-left p-2">Remarks</th>
-              {reportType !== 'OTHER' && <th />}
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -598,7 +599,7 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
                   <input
                     value={row.result}
                     placeholder={reportType === 'OTHER' ? 'Enter observed value...' : ''}
-                    autoFocus={reportType === 'OTHER'}
+                    autoFocus={reportType === 'OTHER' && index === 0}
                     onChange={(event) => updateRow(index, 'result', event.target.value)}
                     className={`w-full h-8 px-2 rounded-md border text-ink font-semibold outline-none focus:border-plum ${
                       reportType === 'OTHER' && !row.result.trim() ? 'border-plum/50 bg-lilac/20' : 'border-line bg-white'
@@ -626,8 +627,8 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
                     className="w-full h-8 px-2 rounded-md border border-line bg-white text-ink outline-none focus:border-plum"
                   />
                 </td>
-                {reportType !== 'OTHER' && (
-                  <td className="p-1.5">
+                <td className="p-1.5">
+                  {(reportType !== 'OTHER' || rows.length > 1) && (
                     <button
                       onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))}
                       className="text-ink/35 hover:text-coral"
@@ -635,8 +636,8 @@ export default function ReportForm({ owners, pets, report, onSaved }: Props) {
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
-                  </td>
-                )}
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

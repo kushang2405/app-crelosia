@@ -91,6 +91,12 @@ function serializeHospitalForClient(hospital) {
     name: h.name || '',
     clinicType: h.clinicType || 'veterinary',
     address: h.address || '',
+    latitude: typeof h.latitude === 'number' && Number.isFinite(h.latitude) ? h.latitude : null,
+    longitude: typeof h.longitude === 'number' && Number.isFinite(h.longitude) ? h.longitude : null,
+    attendanceRadiusMeters:
+      Number.isFinite(Number(h.attendanceRadiusMeters)) && Number(h.attendanceRadiusMeters) > 0
+        ? Number(h.attendanceRadiusMeters)
+        : 300,
     phone: h.phone || '',
     email: h.email || '',
     logoDataUrl: h.logoDataUrl || '',
@@ -115,6 +121,9 @@ function serializeHospitalForClient(hospital) {
     },
     adminName: h.adminName || '',
     doctorQualification: h.doctorQualification || '',
+    accessStartDate: h.accessStartDate || '',
+    accessDurationYears: Number(h.accessDurationYears) > 0 ? Number(h.accessDurationYears) : 1,
+    accessEndDate: h.accessEndDate || '',
     bookingConfig: sanitizeBookingConfig(h.bookingConfig),
     whatsappConfigured: Boolean(h.whatsappConfig?.accessToken && h.whatsappConfig?.phoneNumberId),
   };
@@ -150,6 +159,12 @@ async function resolveUserContext(staff) {
   };
 }
 
+function isHospitalAccessExpired(hospital) {
+  if (!hospital || !hospital.accessEndDate) return false;
+  const todayISO = new Date().toISOString().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(hospital.accessEndDate) && todayISO > hospital.accessEndDate;
+}
+
 const login = asyncHandler(async (req, res) => {
   const { email, password, hospitalSlug } = req.body;
   if (!email || !password) {
@@ -175,6 +190,12 @@ const login = asyncHandler(async (req, res) => {
       return res.status(403).json({
         error: 'HOSPITAL_SUSPENDED',
         message: `${hospital.name} is currently suspended. Contact platform administrator.`,
+      });
+    }
+    if (!user.isRootSuperAdmin && isHospitalAccessExpired(hospital)) {
+      return res.status(403).json({
+        error: 'ACCESS_EXPIRED',
+        message: `Access for ${hospital.name} expired on ${hospital.accessEndDate}. Please contact Crelosia administrator to renew.`,
       });
     }
 
@@ -221,6 +242,9 @@ const login = asyncHandler(async (req, res) => {
   if (!hospital || hospital.status === 'Suspended') {
     return res.status(403).json({ error: 'HOSPITAL_SUSPENDED', message: 'This clinic portal is currently unavailable.' });
   }
+  if (isHospitalAccessExpired(hospital)) {
+    return res.status(403).json({ error: 'ACCESS_EXPIRED', message: 'Clinic portal access has expired. Please contact the clinic.' });
+  }
   if (hospital.features?.patientSignup === false) {
     return res.status(403).json({ error: 'SIGNUP_DISABLED', message: 'Patient portal access is currently disabled for this clinic.' });
   }
@@ -262,6 +286,12 @@ const me = asyncHandler(async (req, res) => {
     return res.status(403).json({
       error: 'HOSPITAL_SUSPENDED',
       message: `${hospital.name} is currently suspended. Contact platform administrator.`,
+    });
+  }
+  if (!user.isRootSuperAdmin && isHospitalAccessExpired(hospital)) {
+    return res.status(403).json({
+      error: 'ACCESS_EXPIRED',
+      message: `Access for ${hospital.name} expired on ${hospital.accessEndDate}. Please contact Crelosia administrator to renew.`,
     });
   }
   res.json({

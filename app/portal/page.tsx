@@ -17,7 +17,7 @@ import { type HospitalProfile } from '../lib/hospital';
 import { useSettings, formatDate } from '../lib/settings';
 import { buildPrescriptionPdf } from '../lib/prescription-pdf';
 import { downloadPatientHistoryPdf } from '../lib/patient-history-pdf';
-import { drawPdfClinicLogo, resolvePdfBrand } from '../lib/pdf-brand';
+import { drawPdfBrandFooter, drawPdfClinicLogo, resolvePdfBrand } from '../lib/pdf-brand';
 import { createReportPdf } from '../lib/report-pdf';
 import type { ReportDraft, SavedReport } from '../lib/report-types';
 import { createCertificatePdf } from '../lib/certificate-pdf';
@@ -237,6 +237,7 @@ export default function PatientPortalPage() {
       doc.text(doc.splitTextToSize(lab.impression || lab.interpretation || '', pw - 72), 36, y);
     }
 
+    drawPdfBrandFooter(doc, 36);
     doc.save(`${(lab.testNumber || lab.testName || 'lab-report').replace(/[^a-z0-9_-]+/gi, '-').toLowerCase()}.pdf`);
   };
 

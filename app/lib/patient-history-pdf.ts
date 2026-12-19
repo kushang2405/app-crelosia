@@ -753,7 +753,7 @@ export function buildPatientFullHistoryPdf(params: {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(125, 120, 140);
-    doc.text(cleanText(`${clinicName}  |  Confidential Medical Record (${pet.name})`), margin, pageHeight - 20);
+    doc.text(cleanText(`Document created on crelosia.com  |  ${clinicName}  |  Confidential Medical Record (${pet.name})`), margin, pageHeight - 20);
     doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, pageHeight - 20, { align: 'right' });
   }
 

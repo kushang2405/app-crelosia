@@ -356,11 +356,14 @@ export default function LabPage() {
     ${printT.findings ? `<div class="section"><div class="section-title">Findings</div><div class="notes">${printT.findings}</div></div>` : ''}
     ${printT.interpretation ? `<div class="section"><div class="section-title">Interpretation</div><div class="notes">${printT.interpretation}</div></div>` : ''}
     ${printT.notes ? `<div class="section"><div class="section-title">Notes</div><div class="notes">${printT.notes}</div></div>` : ''}
-    <div class="footer">
-      ${printT.digitallySigned ? `<div style="font-size:11px;color:#4C1D95;margin-bottom:8px">Digitally signed by ${printT.signedBy} (${printT.signedRole}) on ${printT.signedDate}</div>` : ''}
-      <div class="sig-line"></div>
-      <div class="sig-name">${printT.digitallySigned ? printT.signedBy : '________________'}</div>
-      <div class="sig-role">${printT.digitallySigned ? printT.signedRole : 'Laboratory Technician'}</div>
+    <div class="footer" style="display:flex;justify-content:space-between;align-items:flex-end;text-align:right">
+      <div style="font-size:10px;color:#777;font-family:Helvetica,Arial,sans-serif;text-align:left">Document created on crelosia.com</div>
+      <div>
+        ${printT.digitallySigned ? `<div style="font-size:11px;color:#4C1D95;margin-bottom:8px">Digitally signed by ${printT.signedBy} (${printT.signedRole}) on ${printT.signedDate}</div>` : ''}
+        <div class="sig-line"></div>
+        <div class="sig-name">${printT.digitallySigned ? printT.signedBy : '________________'}</div>
+        <div class="sig-role">${printT.digitallySigned ? printT.signedRole : 'Laboratory Technician'}</div>
+      </div>
     </div>
     </body></html>`);
     win.document.close();

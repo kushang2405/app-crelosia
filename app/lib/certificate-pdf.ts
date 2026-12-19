@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { drawCrelosiaLogoMark, drawPdfBrandFooter } from './pdf-brand';
 import { buildCertificateContent, type CertificateDetails, type LetterheadSettings } from './certificate-templates';
 
 const TEXT_COLOR: [number, number, number] = [25, 25, 25];
@@ -16,10 +17,16 @@ function writeWrapped(doc: jsPDF, text: string, x: number, y: number, width: num
 
 function drawLetterhead(doc: jsPDF, letterhead: LetterheadSettings): number {
   if (letterhead.logoDataUrl) {
-    const format = letterhead.logoDataUrl.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG';
-    const { width, height } = doc.getImageProperties(letterhead.logoDataUrl);
-    const logoHeight = 80;
-    doc.addImage(letterhead.logoDataUrl, format, LEFT, 36, Math.min(180, logoHeight * (width / height)), logoHeight);
+    try {
+      const format = letterhead.logoDataUrl.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG';
+      const { width, height } = doc.getImageProperties(letterhead.logoDataUrl);
+      const logoHeight = 80;
+      doc.addImage(letterhead.logoDataUrl, format, LEFT, 36, Math.min(180, logoHeight * (width / height)), logoHeight);
+    } catch {
+      drawCrelosiaLogoMark(doc, LEFT, 38, 64);
+    }
+  } else {
+    drawCrelosiaLogoMark(doc, LEFT, 38, 64);
   }
   const textX = 250;
   const textWidth = RIGHT - textX;
@@ -136,5 +143,6 @@ export function createCertificatePdf(details: CertificateDetails, letterhead: Le
   });
 
   drawFooter(doc, letterhead, Math.max(y + 40, 620));
+  drawPdfBrandFooter(doc, LEFT);
   return doc.output('blob');
 }

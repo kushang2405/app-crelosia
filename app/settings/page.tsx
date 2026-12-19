@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import {
-  Check, Sun, Moon, Building, Save, AlertCircle, DollarSign, Link2, Copy, Clock, Plus, X,
+  Check, Sun, Moon, Building, Save, AlertCircle, DollarSign, Link2, Copy, Clock, Plus, X, MapPin,
 } from 'lucide-react';
 import Shell from '../components/Shell';
 import { Card, SectionTitle, Button, Tabs } from '../components/ui';
@@ -12,7 +12,7 @@ import { useHospital, type HospitalProfile } from '../lib/hospital';
 import { authFetch } from '../lib/auth';
 import { confirmAction } from '../lib/helpers';
 
-type Tab = 'themes' | 'currencies' | 'booking';
+type Tab = 'themes' | 'currencies' | 'location' | 'booking';
 
 const DEFAULT_BOOKING_SLOTS = [
   '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00',
@@ -44,6 +44,15 @@ export default function SettingsPage() {
   const [bookingSaved, setBookingSaved] = useState(false);
   const [bookingErr, setBookingErr] = useState('');
 
+  // Clinic Location & Attendance Geo-Fence draft
+  const [locAddress, setLocAddress] = useState('');
+  const [locLat, setLocLat] = useState('');
+  const [locLon, setLocLon] = useState('');
+  const [locRadius, setLocRadius] = useState('300');
+  const [locBusy, setLocBusy] = useState(false);
+  const [locSaved, setLocSaved] = useState(false);
+  const [locErr, setLocErr] = useState('');
+
   useEffect(() => {
     if (typeof window !== 'undefined') setOrigin(window.location.origin);
   }, []);
@@ -57,6 +66,10 @@ export default function SettingsPage() {
         : [...DEFAULT_BOOKING_SLOTS],
     );
     setSlugDraft(hospital.slug || slugifyClinic(hospital.name || ''));
+    setLocAddress(hospital.address || '');
+    setLocLat(typeof hospital.latitude === 'number' && Number.isFinite(hospital.latitude) ? String(hospital.latitude) : '');
+    setLocLon(typeof hospital.longitude === 'number' && Number.isFinite(hospital.longitude) ? String(hospital.longitude) : '');
+    setLocRadius(String(hospital.attendanceRadiusMeters || 300));
   }, [hospital]);
 
   useEffect(() => {
@@ -125,11 +138,37 @@ export default function SettingsPage() {
     }
   };
 
+  const saveLocationConfig = async () => {
+    setLocErr('');
+    setLocSaved(false);
+    setLocBusy(true);
+    try {
+      const updated = (await authFetch('/hospital/location', {
+        method: 'PUT',
+        body: JSON.stringify({
+          address: locAddress.trim(),
+          latitude: locLat.trim() === '' ? null : Number(locLat),
+          longitude: locLon.trim() === '' ? null : Number(locLon),
+          attendanceRadiusMeters: Math.max(10, Number(locRadius) || 300),
+        }),
+      })) as HospitalProfile;
+      updateHospital(updated);
+      applySettings({ address: updated.address });
+      setLocSaved(true);
+      setTimeout(() => setLocSaved(false), 2500);
+    } catch (err) {
+      setLocErr((err as Error).message || 'Could not save clinic location & geo-fence.');
+    } finally {
+      setLocBusy(false);
+    }
+  };
+
   const dirty = draft !== null;
 
   const tabs: { key: Tab; label: string; icon: typeof Sun }[] = [
     { key: 'themes', label: 'Themes', icon: Sun },
     { key: 'currencies', label: 'Currencies', icon: DollarSign },
+    { key: 'location', label: 'Location & Geo-Fence', icon: MapPin },
     ...(patientSignupEnabled ? [{ key: 'booking' as const, label: 'Online Booking & Slots', icon: Clock }] : []),
   ];
 
@@ -199,6 +238,105 @@ export default function SettingsPage() {
                 />
               </div>
             ))}
+          </div>
+        </Card>
+      )}
+
+      {tab === 'location' && (
+        <Card className="p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <SectionTitle title="Clinic Address & Staff Attendance Geo-Fence" />
+              <p className="text-xs text-ink/55 -mt-2">
+                Staff members punching In / Out in Attendance must be within the configured radius of these GPS coordinates.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setLocErr('');
+                if (typeof navigator === 'undefined' || !navigator.geolocation) {
+                  setLocErr('Browser location detection is not supported.');
+                  return;
+                }
+                navigator.geolocation.getCurrentPosition(
+                  (pos) => {
+                    setLocLat(pos.coords.latitude.toFixed(6));
+                    setLocLon(pos.coords.longitude.toFixed(6));
+                  },
+                  () => setLocErr('Could not detect current GPS location. Allow browser location access or enter coordinates manually.'),
+                  { enableHighAccuracy: true, timeout: 10000 },
+                );
+              }}
+            >
+              <MapPin className="w-3.5 h-3.5" /> Use Current GPS
+            </Button>
+          </div>
+
+          {locErr && (
+            <div className="text-xs text-coral bg-coral/10 border border-coral/25 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{locErr}</span>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-ink mb-1">Clinic Address</label>
+            <textarea
+              rows={2}
+              value={locAddress}
+              onChange={(e) => setLocAddress(e.target.value)}
+              placeholder="Full clinic street address, city, state"
+              className="w-full p-3 rounded-xl border border-line text-sm bg-white"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-ink mb-1">Latitude</label>
+              <input
+                type="number"
+                step="any"
+                value={locLat}
+                onChange={(e) => setLocLat(e.target.value)}
+                placeholder="e.g. 21.205200"
+                className="w-full h-10 px-3 rounded-xl border border-line text-sm bg-white font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink mb-1">Longitude</label>
+              <input
+                type="number"
+                step="any"
+                value={locLon}
+                onChange={(e) => setLocLon(e.target.value)}
+                placeholder="e.g. 72.837400"
+                className="w-full h-10 px-3 rounded-xl border border-line text-sm bg-white font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink mb-1">Allowed Radius (meters)</label>
+              <input
+                type="number"
+                min={10}
+                value={locRadius}
+                onChange={(e) => setLocRadius(e.target.value)}
+                placeholder="300"
+                className="w-full h-10 px-3 rounded-xl border border-line text-sm bg-white font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-line">
+            {locSaved && (
+              <span className="text-xs text-plum font-medium flex items-center gap-1 mr-auto">
+                <Check className="w-4 h-4" /> Clinic location &amp; geo-fence saved
+              </span>
+            )}
+            <Button onClick={saveLocationConfig} disabled={locBusy}>
+              <Save className="w-4 h-4" /> {locBusy ? 'Saving...' : 'Save Location & Geo-Fence'}
+            </Button>
           </div>
         </Card>
       )}
@@ -351,7 +489,7 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {tab !== 'booking' && (
+      {tab !== 'booking' && tab !== 'location' && (
         <div className="flex flex-wrap items-center justify-end gap-3 mt-5">
           {dirty && (
             <span className="text-xs text-coral font-medium flex items-center gap-1 mr-auto">

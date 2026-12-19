@@ -11,6 +11,8 @@ export type HospitalBranch = {
   phone: string;
   email: string;
   address: string;
+  latitude?: number | null;
+  longitude?: number | null;
   status: 'Active' | 'Inactive';
 };
 
@@ -45,6 +47,9 @@ export type HospitalProfile = {
   name: string;
   clinicType: ClinicType;
   address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  attendanceRadiusMeters?: number;
   phone: string;
   email: string;
   logoDataUrl: string;
@@ -65,6 +70,9 @@ export type HospitalProfile = {
   };
   adminName?: string;
   doctorQualification?: string;
+  accessStartDate?: string;
+  accessDurationYears?: number;
+  accessEndDate?: string;
   bookingConfig?: {
     enabled: boolean;
     slotTimes: string[];

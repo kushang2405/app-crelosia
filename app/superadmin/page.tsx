@@ -34,6 +34,7 @@ import {
   Search,
   Image as ImageIcon,
   ClipboardList,
+  MapPin,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -60,6 +61,8 @@ type BranchDraft = {
   phone: string;
   email: string;
   address: string;
+  latitude?: number | null;
+  longitude?: number | null;
   status: 'Active' | 'Inactive';
 };
 
@@ -85,6 +88,9 @@ type HospitalAdminRecord = {
   name: string;
   clinicType: ClinicType;
   address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  attendanceRadiusMeters?: number;
   phone: string;
   email: string;
   logoDataUrl: string;
@@ -112,6 +118,9 @@ type HospitalAdminRecord = {
   whatsappConfigured?: boolean;
   adminName: string;
   doctorQualification?: string;
+  accessStartDate?: string;
+  accessDurationYears?: number;
+  accessEndDate?: string;
   adminEmail: string;
   createdAt?: string;
 };
@@ -179,6 +188,20 @@ function slugifyClinic(name: string): string {
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
+function computeEndDatePreview(startDate: string, durationYears: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !Number.isFinite(durationYears) || durationYears <= 0) {
+    return '';
+  }
+  const [y, m, d] = startDate.split('-').map(Number);
+  const wholeYears = Math.floor(durationYears);
+  const extraDays = Math.round((durationYears - wholeYears) * 365);
+  const end = new Date(Date.UTC(y + wholeYears, m - 1, d + extraDays));
+  if (extraDays === 0 && m === 2 && d === 29 && end.getUTCMonth() !== 1) {
+    end.setUTCMonth(1, 28);
+  }
+  return end.toISOString().slice(0, 10);
+}
+
 type ModalTab = 'profile' | 'branches' | 'pages' | 'whatsapp' | 'credentials';
 
 type HospitalForm = {
@@ -188,6 +211,9 @@ type HospitalForm = {
   name: string;
   clinicType: ClinicType;
   address: string;
+  latitude: string;
+  longitude: string;
+  attendanceRadiusMeters: string;
   phone: string;
   email: string;
   logoDataUrl: string;
@@ -209,16 +235,22 @@ type HospitalForm = {
   whatsappConfig: WhatsappConfigDraft;
   adminName: string;
   doctorQualification: string;
+  accessStartDate: string;
+  accessDurationYears: number;
   adminEmail: string;
   password: string;
 };
 
 function makeEmptyForm(): HospitalForm {
+  const todayStr = new Date().toISOString().slice(0, 10);
   return {
     name: '',
     slug: '',
     clinicType: 'veterinary',
     address: '',
+    latitude: '',
+    longitude: '',
+    attendanceRadiusMeters: '300',
     phone: '',
     email: '',
     logoDataUrl: '',
@@ -235,6 +267,8 @@ function makeEmptyForm(): HospitalForm {
     whatsappConfig: { ...DEFAULT_WA_CONFIG },
     adminName: '',
     doctorQualification: '',
+    accessStartDate: todayStr,
+    accessDurationYears: 1,
     adminEmail: '',
     password: '',
   };
@@ -363,6 +397,9 @@ export default function SuperAdminPage() {
       slug: h.slug || slugifyClinic(h.name),
       clinicType: h.clinicType || 'veterinary',
       address: h.address || '',
+      latitude: typeof h.latitude === 'number' && Number.isFinite(h.latitude) ? String(h.latitude) : '',
+      longitude: typeof h.longitude === 'number' && Number.isFinite(h.longitude) ? String(h.longitude) : '',
+      attendanceRadiusMeters: String(h.attendanceRadiusMeters || 300),
       phone: h.phone || '',
       email: h.email || '',
       logoDataUrl: h.logoDataUrl || '',
@@ -401,6 +438,8 @@ export default function SuperAdminPage() {
       },
       adminName: h.adminName || '',
       doctorQualification: h.doctorQualification || '',
+      accessStartDate: h.accessStartDate || new Date().toISOString().slice(0, 10),
+      accessDurationYears: Number(h.accessDurationYears) > 0 ? Number(h.accessDurationYears) : 1,
       adminEmail: h.adminEmail || '',
       password: '',
     });
@@ -496,6 +535,9 @@ export default function SuperAdminPage() {
         slug: slugifyClinic(form.slug || form.name),
         clinicType: form.clinicType,
         address: form.address.trim(),
+        latitude: form.latitude.trim() === '' ? null : Number(form.latitude),
+        longitude: form.longitude.trim() === '' ? null : Number(form.longitude),
+        attendanceRadiusMeters: Math.max(10, Number(form.attendanceRadiusMeters) || 300),
         phone: form.phone.trim(),
         email: form.email.trim(),
         logoDataUrl: form.logoDataUrl,
@@ -515,6 +557,8 @@ export default function SuperAdminPage() {
         whatsappConfig: form.whatsappConfig,
         adminName: form.adminName.trim() || `${form.name.trim()} Admin`,
         doctorQualification: form.doctorQualification.trim(),
+        accessStartDate: form.accessStartDate.trim(),
+        accessDurationYears: Math.max(0.25, Number(form.accessDurationYears) || 1),
         adminEmail: form.adminEmail.trim(),
         ...(form.password ? { password: form.password } : {}),
       };
@@ -1049,6 +1093,19 @@ export default function SuperAdminPage() {
                       <span className="px-2 py-0.5 rounded-md bg-canvas border border-line text-ink/70">
                         {enabledPageCount} pages enabled
                       </span>
+                      {h.accessEndDate && (
+                        <span
+                          className={`px-2 py-0.5 rounded-md border ${
+                            new Date().toISOString().slice(0, 10) > h.accessEndDate
+                              ? 'bg-rose-50 text-rose-700 border-rose-200 font-semibold'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          }`}
+                        >
+                          {new Date().toISOString().slice(0, 10) > h.accessEndDate
+                            ? `Expired: ${h.accessEndDate}`
+                            : `Valid until: ${h.accessEndDate} (${h.accessDurationYears || 1}y)`}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-semibold">
@@ -1275,6 +1332,140 @@ export default function SuperAdminPage() {
                       placeholder="Full clinic street address, city, state"
                       className="w-full p-3 rounded-xl border border-line text-sm"
                     />
+                  </div>
+
+                  {/* Attendance Geo-Fence Coordinates */}
+                  <div className="rounded-xl border border-line bg-canvas/50 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-plum" />
+                          Staff Attendance Geo-Fence Location
+                        </div>
+                        <p className="text-[11px] text-ink/55 mt-0.5">
+                          Used when staff punch In / Out. When set, staff must be inside the radius to punch attendance.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof navigator === 'undefined' || !navigator.geolocation) {
+                            setFormError('GPS location detection is not supported in this browser.');
+                            return;
+                          }
+                          navigator.geolocation.getCurrentPosition(
+                            (pos) => {
+                              setForm((prev) => ({
+                                ...prev,
+                                latitude: pos.coords.latitude.toFixed(6),
+                                longitude: pos.coords.longitude.toFixed(6),
+                              }));
+                            },
+                            () => setFormError('Could not read GPS location. Allow browser location permission or enter coordinates manually.'),
+                            { enableHighAccuracy: true, timeout: 10000 },
+                          );
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-lilac text-plum text-xs font-semibold hover:bg-plum hover:text-white transition-colors"
+                      >
+                        <MapPin className="w-3.5 h-3.5" /> Use Current GPS
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-ink/70 mb-1">Latitude</label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={form.latitude}
+                          onChange={(e) => setForm({ ...form, latitude: e.target.value })}
+                          placeholder="e.g. 21.205200"
+                          className="w-full h-9 px-3 rounded-lg border border-line text-xs bg-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-ink/70 mb-1">Longitude</label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={form.longitude}
+                          onChange={(e) => setForm({ ...form, longitude: e.target.value })}
+                          placeholder="e.g. 72.837400"
+                          className="w-full h-9 px-3 rounded-lg border border-line text-xs bg-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-ink/70 mb-1">Allowed Radius (m)</label>
+                        <input
+                          type="number"
+                          min={10}
+                          value={form.attendanceRadiusMeters}
+                          onChange={(e) => setForm({ ...form, attendanceRadiusMeters: e.target.value })}
+                          placeholder="300"
+                          className="w-full h-9 px-3 rounded-lg border border-line text-xs bg-white font-mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Subscription & Access Period */}
+                  <div className="rounded-xl border border-line bg-canvas/50 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                          <CalendarDays className="w-3.5 h-3.5 text-plum" />
+                          Clinic Software Access Period
+                        </div>
+                        <p className="text-[11px] text-ink/55 mt-0.5">
+                          Set the start date and how many years this hospital gets software access.
+                        </p>
+                      </div>
+                      {computeEndDatePreview(form.accessStartDate, form.accessDurationYears) && (
+                        <span className="px-2.5 py-1 rounded-full bg-lilac text-plum text-[11px] font-semibold">
+                          Expires: {computeEndDatePreview(form.accessStartDate, form.accessDurationYears)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-ink/70 mb-1">Start Date</label>
+                        <input
+                          type="date"
+                          value={form.accessStartDate}
+                          onChange={(e) => setForm({ ...form, accessStartDate: e.target.value })}
+                          className="w-full h-9 px-3 rounded-lg border border-line text-xs bg-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-ink/70 mb-1">Access Duration (Years)</label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min={1}
+                            max={50}
+                            step={1}
+                            value={form.accessDurationYears}
+                            onChange={(e) => setForm({ ...form, accessDurationYears: Math.max(1, Number(e.target.value) || 1) })}
+                            className="w-24 h-9 px-3 rounded-lg border border-line text-xs bg-white font-mono"
+                          />
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {[1, 2, 3, 5].map((yr) => (
+                              <button
+                                key={yr}
+                                type="button"
+                                onClick={() => setForm({ ...form, accessDurationYears: yr })}
+                                className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                                  form.accessDurationYears === yr
+                                    ? 'bg-plum text-white border-plum'
+                                    : 'bg-white text-ink/70 border-line hover:bg-lilac/40'
+                                }`}
+                              >
+                                {yr}y
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-line">

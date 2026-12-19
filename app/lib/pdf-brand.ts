@@ -91,39 +91,28 @@ function detectImageFormat(dataUrl: string): 'PNG' | 'JPEG' | 'WEBP' {
   return 'PNG';
 }
 
-/**
- * Draws the clinic's custom uploaded logo, or falls back to the default
- * Crelosia Concept 3 (Hex Shield Pulse) vector badge in the resolved brand color.
- */
-export function drawPdfClinicLogo(
+export function drawCrelosiaLogoMark(
   doc: jsPDF,
-  brand: PdfBrandPalette,
   x: number,
   y: number,
-  size: number
+  size: number,
+  colors?: { plum?: RgbTuple; iris?: RgbTuple; coral?: RgbTuple }
 ): void {
-  if (brand.logo) {
-    try {
-      const fmt = detectImageFormat(brand.logo);
-      doc.addImage(brand.logo, fmt, x, y, size, size, undefined, 'FAST');
-      return;
-    } catch {
-      // Fallback cleanly to default Crelosia Concept 3 emblem if logo decode fails
-    }
-  }
+  const plum: RgbTuple = colors?.plum || [76, 29, 149];
+  const iris: RgbTuple = colors?.iris || [124, 58, 237];
+  const coral: RgbTuple = colors?.coral || [241, 127, 101];
 
-  // Default Concept 3 — Hex Shield Pulse vector mark (scaled to `size` from 100x100 viewBox)
   const s = size / 100;
   const r = size * 0.24;
 
   // Outer squircle badge filled with active brand primary (`plum`)
-  doc.setFillColor(...brand.plum);
+  doc.setFillColor(...plum);
   doc.roundedRect(x, y, size, size, r, r, 'F');
 
   // Top-right soft accent glow
-  doc.setFillColor(...brand.iris);
+  doc.setFillColor(...iris);
   doc.circle(x + 76 * s, y + 24 * s, 14 * s, 'F');
-  doc.setFillColor(...brand.plum);
+  doc.setFillColor(...plum);
   doc.roundedRect(x + 62 * s, y + 10 * s, 28 * s, 28 * s, r, r, 'F');
 
   // White hex shield C-loop strokes
@@ -147,7 +136,7 @@ export function drawPdfClinicLogo(
   }
 
   // Coral heartbeat pulse trace inside the shield
-  doc.setDrawColor(...brand.coral);
+  doc.setDrawColor(...coral);
   doc.setLineWidth(5 * s);
   const pulsePts: Array<[number, number]> = [
     [27, 52],
@@ -165,6 +154,51 @@ export function drawPdfClinicLogo(
   }
 
   // Coral endpoint dot
-  doc.setFillColor(...brand.coral);
+  doc.setFillColor(...coral);
   doc.circle(x + 78 * s, y + 52 * s, 3.6 * s, 'F');
+}
+
+/**
+ * Draws the clinic's custom uploaded logo, or falls back to the default
+ * Crelosia Concept 3 (Hex Shield Pulse) vector badge in the resolved brand color.
+ */
+export function drawPdfClinicLogo(
+  doc: jsPDF,
+  brand: PdfBrandPalette,
+  x: number,
+  y: number,
+  size: number
+): void {
+  if (brand.logo) {
+    try {
+      const fmt = detectImageFormat(brand.logo);
+      doc.addImage(brand.logo, fmt, x, y, size, size, undefined, 'FAST');
+      return;
+    } catch {
+      // Fallback cleanly to default Crelosia Concept 3 emblem if logo decode fails
+    }
+  }
+
+  drawCrelosiaLogoMark(doc, x, y, size, {
+    plum: brand.plum,
+    iris: brand.iris,
+    coral: brand.coral,
+  });
+}
+
+export const CRELOSIA_BRAND_FOOTER_TEXT = 'Document created on crelosia.com';
+
+/**
+ * Draws the subtle brand URL attribution on the bottom-left of every page.
+ */
+export function drawPdfBrandFooter(doc: jsPDF, leftX = 38): void {
+  const totalPages = doc.getNumberOfPages();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  for (let page = 1; page <= totalPages; page++) {
+    doc.setPage(page);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(115, 112, 130);
+    doc.text(CRELOSIA_BRAND_FOOTER_TEXT, leftX, pageHeight - 16);
+  }
 }
