@@ -239,6 +239,7 @@ router.get(
         certificatesCount: certMap.get(id) || 0,
         whatsappSent: (wa.sent || 0) + (appts.remindersSent || 0),
         whatsappFailed: wa.failed || 0,
+        sellingPrice: Number(h.sellingPrice) || 0,
         createdAt: h.createdAt,
       };
     });
@@ -301,6 +302,7 @@ router.post(
       password,
       accessStartDate,
       accessDurationYears,
+      sellingPrice,
     } = req.body || {};
 
     if (!name || !String(name).trim()) {
@@ -355,6 +357,7 @@ router.post(
       accessStartDate: accessPeriod.accessStartDate,
       accessDurationYears: accessPeriod.accessDurationYears,
       accessEndDate: accessPeriod.accessEndDate,
+      sellingPrice: Number.isFinite(Number(sellingPrice)) ? Math.max(0, Number(sellingPrice)) : 0,
       phone: String(phone || '').trim(),
       email: String(email || normalizedEmail).trim(),
       logoDataUrl: String(logoDataUrl || ''),
@@ -480,6 +483,7 @@ router.put(
       password,
       accessStartDate,
       accessDurationYears,
+      sellingPrice,
     } = req.body || {};
 
     if (name !== undefined && String(name).trim()) hospital.name = String(name).trim();
@@ -581,6 +585,9 @@ router.put(
       hospital.accessStartDate = accessPeriod.accessStartDate;
       hospital.accessDurationYears = accessPeriod.accessDurationYears;
       hospital.accessEndDate = accessPeriod.accessEndDate;
+    }
+    if (sellingPrice !== undefined) {
+      hospital.sellingPrice = Number.isFinite(Number(sellingPrice)) ? Math.max(0, Number(sellingPrice)) : 0;
     }
 
     // Update linked admin staff account if requested

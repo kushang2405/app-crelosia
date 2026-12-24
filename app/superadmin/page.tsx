@@ -121,6 +121,7 @@ type HospitalAdminRecord = {
   accessStartDate?: string;
   accessDurationYears?: number;
   accessEndDate?: string;
+  sellingPrice?: number;
   adminEmail: string;
   createdAt?: string;
 };
@@ -149,6 +150,7 @@ type HospitalAnalyticsRow = {
   certificatesCount: number;
   whatsappSent: number;
   whatsappFailed: number;
+  sellingPrice?: number;
 };
 
 type PlatformSummary = {
@@ -237,6 +239,7 @@ type HospitalForm = {
   doctorQualification: string;
   accessStartDate: string;
   accessDurationYears: number;
+  sellingPrice: string;
   adminEmail: string;
   password: string;
 };
@@ -269,6 +272,7 @@ function makeEmptyForm(): HospitalForm {
     doctorQualification: '',
     accessStartDate: todayStr,
     accessDurationYears: 1,
+    sellingPrice: '',
     adminEmail: '',
     password: '',
   };
@@ -440,6 +444,7 @@ export default function SuperAdminPage() {
       doctorQualification: h.doctorQualification || '',
       accessStartDate: h.accessStartDate || new Date().toISOString().slice(0, 10),
       accessDurationYears: Number(h.accessDurationYears) > 0 ? Number(h.accessDurationYears) : 1,
+      sellingPrice: h.sellingPrice ? String(h.sellingPrice) : '',
       adminEmail: h.adminEmail || '',
       password: '',
     });
@@ -559,6 +564,7 @@ export default function SuperAdminPage() {
         doctorQualification: form.doctorQualification.trim(),
         accessStartDate: form.accessStartDate.trim(),
         accessDurationYears: Math.max(0.25, Number(form.accessDurationYears) || 1),
+        sellingPrice: Math.max(0, Number(form.sellingPrice) || 0),
         adminEmail: form.adminEmail.trim(),
         ...(form.password ? { password: form.password } : {}),
       };
@@ -966,7 +972,8 @@ export default function SuperAdminPage() {
                       <th className="py-3 px-3 font-semibold text-right">Rx</th>
                       <th className="py-3 px-3 font-semibold text-right">Reports / Certs</th>
                       <th className="py-3 px-3 font-semibold text-right">WA Sent</th>
-                      <th className="py-3 px-3 font-semibold text-right">Revenue (₹)</th>
+                      <th className="py-3 px-3 font-semibold text-right">Clinic Revenue (₹)</th>
+                      <th className="py-3 px-3 font-semibold text-right">Sold Price (₹)</th>
                       <th className="py-3 px-3 font-semibold">Status</th>
                     </tr>
                   </thead>
@@ -1008,6 +1015,9 @@ export default function SuperAdminPage() {
                         <td className="py-3 px-3 text-right">{r.whatsappSent}</td>
                         <td className="py-3 px-3 text-right font-semibold text-ink">
                           ₹{r.totalRevenue.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3 px-3 text-right font-semibold text-plum">
+                          ₹{(r.sellingPrice || 0).toLocaleString('en-IN')}
                         </td>
                         <td className="py-3 px-3">
                           <span
@@ -1106,6 +1116,9 @@ export default function SuperAdminPage() {
                             : `Valid until: ${h.accessEndDate} (${h.accessDurationYears || 1}y)`}
                         </span>
                       )}
+                      <span className="px-2 py-0.5 rounded-md bg-lilac text-plum border border-plum/15 font-semibold">
+                        Sold: ₹{(h.sellingPrice || 0).toLocaleString('en-IN')}
+                      </span>
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-semibold">
@@ -1425,7 +1438,7 @@ export default function SuperAdminPage() {
                         </span>
                       )}
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-[11px] font-semibold text-ink/70 mb-1">Start Date</label>
                         <input
@@ -1445,7 +1458,7 @@ export default function SuperAdminPage() {
                             step={1}
                             value={form.accessDurationYears}
                             onChange={(e) => setForm({ ...form, accessDurationYears: Math.max(1, Number(e.target.value) || 1) })}
-                            className="w-24 h-9 px-3 rounded-lg border border-line text-xs bg-white font-mono"
+                            className="w-20 h-9 px-2.5 rounded-lg border border-line text-xs bg-white font-mono"
                           />
                           <div className="flex items-center gap-1 flex-wrap">
                             {[1, 2, 3, 5].map((yr) => (
@@ -1464,6 +1477,18 @@ export default function SuperAdminPage() {
                             ))}
                           </div>
                         </div>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-ink/70 mb-1">Selling Amount (₹)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={form.sellingPrice}
+                          onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })}
+                          placeholder="e.g. 15000"
+                          className="w-full h-9 px-3 rounded-lg border border-line text-xs bg-white font-mono"
+                        />
                       </div>
                     </div>
                   </div>

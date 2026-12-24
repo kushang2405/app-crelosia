@@ -1,20 +1,26 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Plus, Edit2, Trash2, Stethoscope, Clock, User, Heart, Activity,
   ShieldCheck, ClipboardList, FileText, Syringe, Home, Repeat,
   ChevronDown, ChevronUp, AlertTriangle, AlertCircle, CheckCircle2, X, Printer,
-  Calendar, Users, FlaskRound, Pill, ClipboardCheck, BedDouble, FileDown,
+  Calendar, Users, FlaskRound, Pill, ClipboardCheck, BedDouble, FileDown, RotateCcw,
 } from 'lucide-react';
 import Shell from '../components/Shell';
 import { Card, Button, EmptyState, Modal, Field, Input, Select, Textarea, NumberInput, DatePicker, TimeInput, Checkbox, Badge, Tabs } from '../components/ui';
 import { useDB, Surgery, StaffAssignment, EquipmentItem, AnesthesiaVital, RecoveryVital, newId, today } from '../lib/store';
 import { useHospital } from '../lib/hospital';
+import { authFetch } from '../lib/auth';
 import { useSettings } from '../lib/settings';
 import { localDateISO, localTimeHHMM, nextQuarterHourHHMM, confirmDelete } from '../lib/helpers';
 import { openPdfBlobInNewTab } from '../lib/report-pdf';
-import { buildSurgeryConsentPdf, type SurgeryConsentInput } from '../lib/surgery-consent-pdf';
+import {
+  buildSurgeryConsentPdf,
+  getDefaultSurgeryConsentTemplate,
+  type SurgeryConsentInput,
+  type SurgeryConsentTemplate,
+} from '../lib/surgery-consent-pdf';
 
 const statuses = ['Scheduled', 'Pre-op', 'In surgery', 'Recovery', 'Completed', 'Cancelled'] as const;
 const procedureTypes = ['Planned', 'Emergency'] as const;
@@ -115,6 +121,17 @@ export default function SurgeriesPage() {
   const [consentOpen, setConsentOpen] = useState(false);
   const [consentSurgeryId, setConsentSurgeryId] = useState<string>('');
   const [consentPetId, setConsentPetId] = useState<string>('');
+  const [consentTemplate, setConsentTemplate] = useState<SurgeryConsentTemplate>(() =>
+    getDefaultSurgeryConsentTemplate(false),
+  );
+  const [templateCustomLoaded, setTemplateCustomLoaded] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [templateDraft, setTemplateDraft] = useState<SurgeryConsentTemplate>(() =>
+    getDefaultSurgeryConsentTemplate(false),
+  );
+  const [templateSaving, setTemplateSaving] = useState(false);
+  const [templateNotice, setTemplateNotice] = useState('');
+  const [templateError, setTemplateError] = useState('');
   const [consentForm, setConsentForm] = useState<SurgeryConsentInput>({
     surgeryNumber: '',
     procedureName: '',
@@ -190,6 +207,92 @@ export default function SurgeriesPage() {
     setConsentOpen(true);
   };
 
+  useEffect(() => {
+    let active = true;
+    authFetch('/config/surgery-consent-template')
+      .then((res: { data?: SurgeryConsentTemplate }) => {
+        if (!active) return;
+        if (res?.data?.bodyText) {
+          setConsentTemplate({
+            sectionTitle:
+              res.data.sectionTitle || getDefaultSurgeryConsentTemplate(isHuman).sectionTitle,
+            bodyText: res.data.bodyText,
+          });
+          setTemplateCustomLoaded(true);
+        } else {
+          setConsentTemplate(getDefaultSurgeryConsentTemplate(isHuman));
+          setTemplateCustomLoaded(false);
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setConsentTemplate(getDefaultSurgeryConsentTemplate(isHuman));
+        setTemplateCustomLoaded(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [hospital?.id, isHuman]);
+
+  const openTemplateEditor = () => {
+    setTemplateDraft(
+      templateCustomLoaded ? { ...consentTemplate } : getDefaultSurgeryConsentTemplate(isHuman),
+    );
+    setTemplateNotice('');
+    setTemplateError('');
+    setTemplateOpen(true);
+  };
+
+  const handleSaveTemplate = async () => {
+    setTemplateError('');
+    setTemplateNotice('');
+    if (!templateDraft.bodyText.trim()) {
+      setTemplateError('Consent body text cannot be empty.');
+      return;
+    }
+    setTemplateSaving(true);
+    try {
+      const payload: SurgeryConsentTemplate = {
+        sectionTitle:
+          templateDraft.sectionTitle.trim() || getDefaultSurgeryConsentTemplate(isHuman).sectionTitle,
+        bodyText: templateDraft.bodyText.trim(),
+      };
+      await authFetch('/config/surgery-consent-template', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      setConsentTemplate(payload);
+      setTemplateCustomLoaded(true);
+      setTemplateNotice('Consent template saved for your clinic.');
+      setTimeout(() => setTemplateOpen(false), 900);
+    } catch (err) {
+      setTemplateError((err as Error).message || 'Could not save template.');
+    } finally {
+      setTemplateSaving(false);
+    }
+  };
+
+  const handleResetTemplate = async () => {
+    const def = getDefaultSurgeryConsentTemplate(isHuman);
+    setTemplateDraft(def);
+    setTemplateError('');
+    setTemplateNotice('');
+    setTemplateSaving(true);
+    try {
+      await authFetch('/config/surgery-consent-template', {
+        method: 'PUT',
+        body: JSON.stringify(def),
+      });
+      setConsentTemplate(def);
+      setTemplateCustomLoaded(false);
+      setTemplateNotice('Restored default consent template for your clinic.');
+    } catch (err) {
+      setTemplateError((err as Error).message || 'Could not reset template.');
+    } finally {
+      setTemplateSaving(false);
+    }
+  };
+
   const handleGenerateConsentPdf = (downloadOnly = false) => {
     const pet = db?.pets.find((p) => p.id === consentPetId);
     const owner = pet ? db?.owners.find((o) => o.id === pet.ownerId) : undefined;
@@ -199,6 +302,7 @@ export default function SurgeriesPage() {
       settings,
       pet,
       owner,
+      template: consentTemplate,
     });
     const fileName = `${consentForm.surgeryNumber || consentForm.petName || 'surgery'}-consent-indemnity.pdf`
       .toLowerCase()
@@ -512,7 +616,10 @@ export default function SurgeriesPage() {
           </button>
         )}
         <div className="flex-1" />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={openTemplateEditor}>
+            <Edit2 className="w-4 h-4 text-plum" /> Edit Consent Text
+          </Button>
           <Button variant="outline" onClick={() => openConsentModal(null)}>
             <ShieldCheck className="w-4 h-4 text-plum" /> Consent Form
           </Button>
@@ -1186,6 +1293,94 @@ export default function SurgeriesPage() {
               </Button>
               <Button onClick={() => handleGenerateConsentPdf(false)}>
                 <Printer className="w-4 h-4" /> Open / Print PDF
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Edit Center Consent Form Text Modal (Per Hospital) */}
+      <Modal
+        open={templateOpen}
+        onClose={() => setTemplateOpen(false)}
+        title="Edit Consent Form Text (Clinic Default)"
+        wide
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl border border-plum/20 bg-lilac/40 px-3.5 py-2.5 text-xs text-ink/80">
+            Only edits the <strong>center consent &amp; indemnity wording</strong> saved for{' '}
+            <strong>{clinicTitle}</strong>. Clinic letterhead, patient/owner box, and signature lines stay fixed automatically.
+          </div>
+
+          {templateError && (
+            <div className="text-xs text-coral bg-coral/10 border border-coral/25 rounded-xl px-3 py-2">
+              {templateError}
+            </div>
+          )}
+          {templateNotice && (
+            <div className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+              {templateNotice}
+            </div>
+          )}
+
+          <Field label="Center Section Heading">
+            <Input
+              value={templateDraft.sectionTitle}
+              onChange={(e) => setTemplateDraft((t) => ({ ...t, sectionTitle: e.target.value }))}
+              placeholder="INFORMED CONSENT, RISK ACKNOWLEDGEMENT & INDEMNITY TERMS"
+            />
+          </Field>
+
+          <Field
+            label="Center Consent & Risk Clauses"
+            hint="Leave a blank line between numbered sections. Click any tag below to append it."
+          >
+            <Textarea
+              rows={12}
+              value={templateDraft.bodyText}
+              onChange={(e) => setTemplateDraft((t) => ({ ...t, bodyText: e.target.value }))}
+              className="text-xs leading-relaxed"
+            />
+          </Field>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-ink/55 mr-1">Auto-fill tags:</span>
+            {[
+              '{{CLINIC_NAME}}',
+              '{{PROCEDURE_NAME}}',
+              '{{SURGEON_NAME}}',
+              '{{EMERGENCY_PHONE}}',
+              '{{FASTING_HOURS}}',
+              '{{ESTIMATED_COST}}',
+              '{{SIGNATORY_TERM}}',
+              '{{PATIENT_TERM}}',
+            ].map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() =>
+                  setTemplateDraft((t) => ({
+                    ...t,
+                    bodyText: `${t.bodyText}${t.bodyText.endsWith(' ') || t.bodyText.endsWith('\n') ? '' : ' '}${tag}`,
+                  }))
+                }
+                className="px-2 py-0.5 rounded-md bg-canvas border border-line text-[11px] font-mono text-plum hover:bg-lilac/50 transition-colors"
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
+            <Button variant="ghost" onClick={handleResetTemplate} disabled={templateSaving}>
+              <RotateCcw className="w-3.5 h-3.5" /> Reset to Default
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" onClick={() => setTemplateOpen(false)} disabled={templateSaving}>
+                Cancel
+              </Button>
+              <Button onClick={handleSaveTemplate} disabled={templateSaving}>
+                {templateSaving ? 'Saving...' : 'Save Clinic Consent Text'}
               </Button>
             </div>
           </div>

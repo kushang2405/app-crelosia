@@ -29,14 +29,37 @@ export type SurgeryConsentInput = {
   consentDate?: string;
 };
 
+export type SurgeryConsentTemplate = {
+  sectionTitle: string;
+  bodyText: string;
+};
+
+export function getDefaultSurgeryConsentTemplate(isHuman = false): SurgeryConsentTemplate {
+  const subjectTerm = isHuman ? 'the patient' : 'my animal / pet named above';
+  const signatoryTerm = isHuman
+    ? 'I (the patient / authorized legal guardian)'
+    : 'I (the owner / authorized caretaker)';
+
+  return {
+    sectionTitle: 'INFORMED CONSENT, RISK ACKNOWLEDGEMENT & INDEMNITY TERMS',
+    bodyText: [
+      `1. Authorization for Surgery & Anesthesia\n${signatoryTerm} hereby authorize {{CLINIC_NAME}}, its attending veterinary/medical surgeons, anesthetists, and clinical staff to perform the surgical/medical procedure ("{{PROCEDURE_NAME}}") and to administer local, regional, sedation, or general anesthesia, intravenous fluids, and emergency life-support medications deemed clinically necessary for ${subjectTerm}.`,
+      `2. Understanding of Surgical & Intraoperative / Post-Operative Risks\nThe nature, purpose, benefits, alternative options, and potential risks of this operation and anesthesia have been clearly explained to me. I understand and accept that despite reasonable professional skill and care, unexpected medical complications may occur before, during (intraoperative), or after (post-operative) the surgery. Such risks include, without limitation: adverse or allergic reactions to anesthetic drugs, respiratory or cardiac arrest, severe hemorrhage, shock, blood clots, wound infection or dehiscence, organ failure, permanent disability, or loss of life. I acknowledge that no guarantee or assurance of cure or outcome has been made.`,
+      `3. Indemnity & Release of Responsibility Declaration\nI confirm that I am consenting to this operation voluntarily after weighing the medical risks. In the event of any unavoidable intraoperative or post-operative complication, adverse reaction, organ failure, or mortality during or following the procedure despite standard clinical care, ${signatoryTerm} hereby release and indemnify {{CLINIC_NAME}}, the attending surgeon ({{SURGEON_NAME}}), anesthetists, and support staff from any legal, civil, or financial liability or claim for damages.`,
+      `4. Emergency Intervention, Fasting & Financial Consent\nIf any unforeseen condition is discovered during the operation requiring immediate additional or life-saving intervention, I authorize the surgical team to act in the best medical interest of ${subjectTerm}. {{FASTING_LINE}}{{COST_LINE}}Emergency Contact: {{EMERGENCY_PHONE}}.`,
+    ].join('\n\n'),
+  };
+}
+
 export function buildSurgeryConsentPdf(params: {
   input: SurgeryConsentInput;
   hospital: HospitalProfile | null;
   settings: ClinicSettings;
   pet?: Pet;
   owner?: Owner;
+  template?: SurgeryConsentTemplate | null;
 }): jsPDF {
-  const { input, hospital, settings, pet, owner } = params;
+  const { input, hospital, settings, pet, owner, template } = params;
   const isHuman = hospital?.clinicType === 'human';
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -158,49 +181,65 @@ export function buildSurgeryConsentPdf(params: {
 
   y += boxHeight + 16;
 
-  // Clinical Disclosure & Indemnity Clauses
+  // Center Clinical Disclosure & Indemnity Clauses (supports per-clinic custom template or default)
   const subjectTerm = isHuman ? 'the patient' : 'my animal / pet named above';
   const signatoryTerm = isHuman ? 'I (the patient / authorized legal guardian)' : 'I (the owner / authorized caretaker)';
+  const defaults = getDefaultSurgeryConsentTemplate(isHuman);
+  const activeTitle = (template?.sectionTitle || defaults.sectionTitle).trim();
+  const rawBody = (template?.bodyText || defaults.bodyText).trim();
 
-  const clauses: Array<{ heading: string; body: string }> = [
-    {
-      heading: '1. Authorization for Surgery & Anesthesia',
-      body: `${signatoryTerm} hereby authorize ${clinicName}, its attending veterinary/medical surgeons, anesthetists, and clinical staff to perform the surgical/medical procedure ("${input.procedureName || 'specified procedure'}") and to administer local, regional, sedation, or general anesthesia, intravenous fluids, and emergency life-support medications deemed clinically necessary for ${subjectTerm}.`,
-    },
-    {
-      heading: '2. Understanding of Surgical & Intraoperative / Post-Operative Risks',
-      body: `The nature, purpose, benefits, alternative options, and potential risks of this operation and anesthesia have been clearly explained to me. I understand and accept that despite reasonable professional skill and care, unexpected medical complications may occur before, during (intraoperative), or after (post-operative) the surgery. Such risks include, without limitation: adverse or allergic reactions to anesthetic drugs, respiratory or cardiac arrest, severe hemorrhage, shock, blood clots, wound infection or dehiscence, organ failure, permanent disability, or loss of life. I acknowledge that no guarantee or assurance of cure or outcome has been made.`,
-    },
-    {
-      heading: '3. Indemnity & Release of Responsibility Declaration',
-      body: `I confirm that I am consenting to this operation voluntarily after weighing the medical risks. In the event of any unavoidable intraoperative or post-operative complication, adverse reaction, organ failure, or mortality during or following the procedure despite standard clinical care, ${signatoryTerm} hereby release and indemnify ${clinicName}, the attending surgeon (${input.surgeonName || 'Attending Doctor'}), anesthetists, and support staff from any legal, civil, or financial liability or claim for damages.`,
-    },
-    {
-      heading: '4. Emergency Intervention, Fasting & Financial Consent',
-      body: `If any unforeseen condition is discovered during the operation requiring immediate additional or life-saving intervention, I authorize the surgical team to act in the best medical interest of ${subjectTerm}. ${typeof input.fastingHours === 'number' && input.fastingHours > 0 ? `Pre-op fasting verified: ${input.fastingHours} hours. ` : ''}${input.estimatedCost ? `Estimated charges acknowledged: ${input.estimatedCost}. ` : ''}Emergency Contact: ${input.emergencyPhone || ownerPhone}.`,
-    },
-  ];
+  const fastingLine =
+    typeof input.fastingHours === 'number' && input.fastingHours > 0
+      ? `Pre-op fasting verified: ${input.fastingHours} hours. `
+      : '';
+  const costLine = input.estimatedCost ? `Estimated charges acknowledged: ${input.estimatedCost}. ` : '';
+
+  const resolvedBody = rawBody
+    .replace(/\{\{CLINIC_NAME\}\}/g, clinicName)
+    .replace(/\{\{PROCEDURE_NAME\}\}/g, input.procedureName || 'specified procedure')
+    .replace(/\{\{SURGEON_NAME\}\}/g, input.surgeonName || 'Attending Doctor')
+    .replace(/\{\{PATIENT_TERM\}\}/g, subjectTerm)
+    .replace(/\{\{SIGNATORY_TERM\}\}/g, signatoryTerm)
+    .replace(/\{\{FASTING_HOURS\}\}/g, String(input.fastingHours ?? 0))
+    .replace(/\{\{ESTIMATED_COST\}\}/g, input.estimatedCost || 'As per clinic estimate')
+    .replace(/\{\{EMERGENCY_PHONE\}\}/g, input.emergencyPhone || ownerPhone)
+    .replace(/\{\{FASTING_LINE\}\}/g, fastingLine)
+    .replace(/\{\{COST_LINE\}\}/g, costLine);
+
+  const blocks = resolvedBody
+    .split(/\n\s*\n/)
+    .map((b) => b.trim())
+    .filter(Boolean);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(...brand.plum);
-  doc.text('INFORMED CONSENT, RISK ACKNOWLEDGEMENT & INDEMNITY TERMS', margin, y);
+  doc.text(activeTitle, margin, y);
   y += 14;
 
-  for (const clause of clauses) {
-    const bodyLines = doc.splitTextToSize(clause.body, contentWidth);
-    ensureSpace(16 + bodyLines.length * 12 + 8);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.3);
-    doc.setTextColor(30, 30, 42);
-    doc.text(clause.heading, margin, y);
-    y += 13;
+  for (const block of blocks) {
+    const rawLines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+    const hasHeading =
+      rawLines.length > 1 && (/^\d+[\.\)]\s+/.test(rawLines[0]) || rawLines[0].length <= 80);
+    const heading = hasHeading ? rawLines[0] : '';
+    const paragraph = hasHeading ? rawLines.slice(1).join(' ') : rawLines.join(' ');
+    const bodyLines = paragraph ? (doc.splitTextToSize(paragraph, contentWidth) as string[]) : [];
 
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.8);
-    doc.setTextColor(55, 55, 68);
-    doc.text(bodyLines, margin, y);
-    y += bodyLines.length * 11.8 + 8;
+    ensureSpace((heading ? 16 : 0) + bodyLines.length * 12 + 8);
+    if (heading) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.3);
+      doc.setTextColor(30, 30, 42);
+      doc.text(heading, margin, y);
+      y += 13;
+    }
+    if (bodyLines.length > 0) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.8);
+      doc.setTextColor(55, 55, 68);
+      doc.text(bodyLines, margin, y);
+      y += bodyLines.length * 11.8 + 8;
+    }
   }
 
   if (input.riskNotes?.trim()) {

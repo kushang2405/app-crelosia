@@ -96,6 +96,7 @@ const HospitalSchema = new mongoose.Schema(
     accessStartDate: { type: String, default: '' },
     accessDurationYears: { type: Number, default: 1, min: 0 },
     accessEndDate: { type: String, default: '' },
+    sellingPrice: { type: Number, default: 0, min: 0 },
 
     bookingConfig: {
       enabled: { type: Boolean, default: true },
