@@ -289,6 +289,8 @@ export type Module =
 
 export type Action = 'view' | 'create' | 'edit' | 'delete' | 'approve';
 
+export type PagePermissionsMap = Partial<Record<Module, boolean>>;
+
 type PermissionMap = Partial<Record<Module, Action[]>>;
 
 const fullAccess: Action[] = ['view', 'create', 'edit', 'delete', 'approve'];
@@ -468,14 +470,59 @@ export const rolePermissions: Record<Role, PermissionMap> = {
   },
 };
 
-export function can(role: Role, module: Module, action: Action = 'view'): boolean {
+export function can(
+  role: Role,
+  module: Module,
+  action: Action = 'view',
+  customPages?: PagePermissionsMap | null,
+): boolean {
+  if (customPages && typeof customPages[module] === 'boolean') {
+    if (!customPages[module]) return false;
+    if (action === 'view') return true;
+    const basePerms = rolePermissions[role]?.[module];
+    return basePerms ? basePerms.includes(action) : true;
+  }
+  if (module === 'attendance' && action === 'view' && role !== 'Pet Owner' && role !== 'Patient') {
+    return true;
+  }
   const perms = rolePermissions[role]?.[module];
   if (!perms) return false;
   return perms.includes(action);
 }
 
-export function canAccessModule(role: Role, module: Module): boolean {
-  return can(role, module, 'view');
+export function canAccessModule(
+  role: Role,
+  module: Module,
+  customPages?: PagePermissionsMap | null,
+): boolean {
+  return can(role, module, 'view', customPages);
+}
+
+export function getDefaultPagesForRole(role: Role): Record<Module, boolean> {
+  const defaults = {} as Record<Module, boolean>;
+  for (const mod of allModules) {
+    if (mod === 'attendance' && role !== 'Pet Owner' && role !== 'Patient') {
+      defaults[mod] = true;
+    } else {
+      defaults[mod] = Boolean(rolePermissions[role]?.[mod]?.includes('view'));
+    }
+  }
+  return defaults;
+}
+
+export function getEffectiveStaffPages(
+  role: Role,
+  customPages?: PagePermissionsMap | null,
+): Record<Module, boolean> {
+  const defaults = getDefaultPagesForRole(role);
+  if (!customPages || typeof customPages !== 'object') return defaults;
+  const merged = { ...defaults };
+  for (const mod of allModules) {
+    if (typeof customPages[mod] === 'boolean') {
+      merged[mod] = Boolean(customPages[mod]);
+    }
+  }
+  return merged;
 }
 
 /* ─────────────────────────────────────────────────────────
@@ -535,17 +582,18 @@ export const ALL_PAGE_TOGGLES: { key: Module; label: string; category: string; v
   { key: 'settings', label: 'Clinic Settings', category: 'HR & Admin' },
 ];
 
-export function navForRole(role: Role): NavItem[] {
-  return navItems.filter((item) => canAccessModule(role, item.module));
+export function navForRole(role: Role, customPages?: PagePermissionsMap | null): NavItem[] {
+  return navItems.filter((item) => canAccessModule(role, item.module, customPages));
 }
 
 export function navForContext(
   role: Role,
   hospital: HospitalProfile | null,
   features: FeatureToggles,
+  customPages?: PagePermissionsMap | null,
 ): (NavItem & { displayLabel: string; DisplayIcon: LucideIcon })[] {
   const isHuman = hospital?.clinicType === 'human';
-  return navForRole(role)
+  return navForRole(role, customPages)
     .filter((item) => {
       if (item.module === 'reports' && !features.reports) return false;
       if (item.module === 'certificates' && !features.certificates) return false;

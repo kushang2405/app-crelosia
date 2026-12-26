@@ -163,10 +163,10 @@ export default function VisitFileTab({
   );
 
   const canWriteRx = Boolean(
-    user && canAccessModule(user.role, 'prescriptions') && isPageAllowed(hospital, 'prescriptions'),
+    user && canAccessModule(user.role, 'prescriptions', user.pagePermissions) && isPageAllowed(hospital, 'prescriptions'),
   );
   const canBill = Boolean(
-    user && canAccessModule(user.role, 'billing') && isPageAllowed(hospital, 'billing'),
+    user && canAccessModule(user.role, 'billing', user.pagePermissions) && isPageAllowed(hospital, 'billing'),
   );
 
   const set = <K extends keyof VisitDraft>(k: K, v: VisitDraft[K]) =>

@@ -133,6 +133,7 @@ const StaffSchema = new mongoose.Schema(
     },
     branch: { type: String, default: '' },
     branchAccess: { type: [String], default: [] },
+    pagePermissions: { type: mongoose.Schema.Types.Mixed, default: null },
     phone: { type: String, default: '' },
     email: { type: String, required: true, unique: true, lowercase: true },
     password: { type: String, default: '' },

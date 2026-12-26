@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Activity, X, Building2 } from 'lucide-react';
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { CrelosiaIcon } from './crelosia-logo';
-import { navForContext, type Module } from '../lib/platform';
+import { navForContext, type Module, type PagePermissionsMap } from '../lib/platform';
 import { useSettings } from '../lib/settings';
 import { useFeatures } from '../lib/features';
 import { useHospital } from '../lib/hospital';
@@ -24,11 +24,13 @@ const SECTION_ORDER: { title: string; modules: Module[] }[] = [
 export default function Sidebar({
   role,
   branch,
+  pagePermissions,
   mobileOpen = false,
   onClose,
 }: {
   role: Role;
   branch?: string;
+  pagePermissions?: PagePermissionsMap | null;
   mobileOpen?: boolean;
   onClose?: () => void;
 }) {
@@ -47,7 +49,7 @@ export default function Sidebar({
       : defaultBranch
     : branchNames[0] || 'Main Branch';
 
-  const items = navForContext(role, hospital, features);
+  const items = navForContext(role, hospital, features, pagePermissions);
 
   const grouped = SECTION_ORDER.map((sec) => ({
     title: sec.title,

@@ -55,7 +55,7 @@ export default function Shell({
     (module === 'reports' && !features.reports) ||
     (module === 'certificates' && !features.certificates);
 
-  const permitted = !module || (canAccessModule(user.role, module) && !isFeatureDisabled);
+  const permitted = !module || (canAccessModule(user.role, module, user.pagePermissions) && !isFeatureDisabled);
 
   const handleChangePassword = async () => {
     setPwError('');
@@ -85,6 +85,7 @@ export default function Shell({
       <Sidebar
         role={user.role}
         branch={user.branch}
+        pagePermissions={user.pagePermissions}
         mobileOpen={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
       />

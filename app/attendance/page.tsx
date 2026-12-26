@@ -6,7 +6,7 @@ import {
   Loader2, X, Coffee, Play,
 } from 'lucide-react';
 import Shell from '../components/Shell';
-import { Card, Button, EmptyState, StatCard, DateInput } from '../components/ui';
+import { Card, Button, EmptyState, StatCard, DateInput, Tabs } from '../components/ui';
 import { useDB } from '../lib/store';
 import { authFetch, useAuth } from '../lib/auth';
 import { useHospital, type HospitalProfile } from '../lib/hospital';
@@ -43,6 +43,8 @@ export default function AttendancePage() {
     user?.role === 'Admin' ||
     user?.role === 'Clinic Owner' ||
     user?.role === 'Branch Manager';
+  const canSelfPunch = Boolean(user && !user.isRootSuperAdmin);
+  const [viewMode, setViewMode] = useState<'team' | 'punch'>('team');
 
   const myStaff = db?.staff.find((s) => s.id === user?.id || s.email === user?.email) as Staff | undefined;
   const todayRecord = myStaff?.attendance?.find((a) => a.date === today);
@@ -82,11 +84,11 @@ export default function AttendancePage() {
   }, [loading, user, updateHospital]);
 
   useEffect(() => {
-    // Only request location for staff members who need to punch in/out
-    // Super Admins only view attendance reports and should NEVER be prompted for location
-    if (loading || isSuperAdmin || !user) return;
+    // Only request location when viewing My Punch In / Out (never when Super Admin/Admin only checks team reports)
+    if (loading || !user || user.isRootSuperAdmin) return;
+    if (isSuperAdmin && viewMode !== 'punch') return;
     requestLocation();
-  }, [requestLocation, loading, isSuperAdmin, user]);
+  }, [requestLocation, loading, isSuperAdmin, viewMode, user]);
 
   const targetGeo = useMemo(
     () => resolveHospitalGeoFence(hospital, myStaff?.branch),
@@ -127,10 +129,12 @@ export default function AttendancePage() {
     }
   };
 
-  // Staff list excluding Admin / Super Admin owners
+  // Staff list (excludes clinic owners unless they have attendance history)
   const staffList = useMemo(() => {
     if (!db) return [];
-    return db.staff.filter((s) => !['Super Admin', 'Admin', 'Clinic Owner'].includes(s.role));
+    return db.staff.filter(
+      (s) => !['Super Admin', 'Admin', 'Clinic Owner'].includes(s.role) || (s.attendance || []).length > 0,
+    );
   }, [db]);
 
   // Admin / Super Admin: build attendance & staff details table for selected date
@@ -172,10 +176,24 @@ export default function AttendancePage() {
 
   if (loading || !db) return <Shell title="Attendance"><div className="text-sm text-ink/50">Loading...</div></Shell>;
 
-  // Super Admin view
-  if (isSuperAdmin) {
+  const attendanceTabs = (
+    isSuperAdmin && canSelfPunch ? (
+      <Tabs
+        value={viewMode}
+        onChange={setViewMode}
+        tabs={[
+          { key: 'team', label: 'Team Attendance', icon: Clock },
+          { key: 'punch', label: 'My Punch In / Out', icon: LogIn },
+        ]}
+      />
+    ) : null
+  );
+
+  // Team Attendance view for Admin / Clinic Owner / Branch Manager
+  if (isSuperAdmin && viewMode === 'team') {
     return (
       <Shell title="Attendance" subtitle="View all staff attendance records and break times" module="attendance">
+        {attendanceTabs}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-5">
           <StatCard icon={CheckCircle2} label="Present" value={String(presentCount)} tone="plum" />
           <StatCard icon={Clock} label="Late" value={String(lateCount)} tone="amber" />
@@ -327,6 +345,7 @@ export default function AttendancePage() {
   // Staff view: punch in / out & break management
   return (
     <Shell title="Punch In / Out" subtitle="Mark your attendance and break time" module="attendance">
+      {attendanceTabs}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         <Card className="p-6">
           <div className="flex items-center gap-2 mb-1">

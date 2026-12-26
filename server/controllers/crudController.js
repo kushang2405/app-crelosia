@@ -4,6 +4,55 @@ const asyncHandler = require('../middleware/asyncHandler');
 const { ROOT_SUPER_ADMIN_EMAIL } = require('../services/superAdmin');
 
 const SENSITIVE_FIELDS = ['password', 'resetToken', 'resetTokenExpiry'];
+const STAFF_ADMIN_ROLES = new Set(['Super Admin', 'Admin', 'Clinic Owner']);
+const VALID_PAGE_MODULES = new Set([
+  'dashboard',
+  'patients',
+  'appointments',
+  'prescriptions',
+  'vaccinations',
+  'surgeries',
+  'labTests',
+  'pharmacy',
+  'grooming',
+  'boarding',
+  'billing',
+  'staff',
+  'settings',
+  'analytics',
+  'attendance',
+  'leaves',
+  'reports',
+  'certificates',
+  'branches',
+]);
+
+function sanitizeStaffPagePermissions(raw) {
+  if (raw === null) return null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const cleaned = {};
+  for (const key of Object.keys(raw)) {
+    if (VALID_PAGE_MODULES.has(key) && typeof raw[key] === 'boolean') {
+      cleaned[key] = raw[key];
+    }
+  }
+  return cleaned;
+}
+
+function sanitizeStaffPermissionsField(Model, body, req, res) {
+  if (Model.modelName !== 'Staff' || body.pagePermissions === undefined) {
+    return true;
+  }
+  if (!req.user?.isRootSuperAdmin && !STAFF_ADMIN_ROLES.has(req.user?.role)) {
+    res.status(403).json({
+      error: 'FORBIDDEN',
+      message: 'Only clinic administrators can manage staff page permissions.',
+    });
+    return false;
+  }
+  body.pagePermissions = sanitizeStaffPagePermissions(body.pagePermissions);
+  return true;
+}
 
 function cleanDoc(d) {
   const obj = { ...d, id: d._id.toString() };
@@ -53,6 +102,8 @@ function createCrudController(Model) {
         body.hospitalId = req.user?.hospitalId || 'default';
       }
 
+      if (!sanitizeStaffPermissionsField(Model, body, req, res)) return;
+
       if (Model.modelName === 'Owner') {
         const cleanEmail = String(req.body.email || '').trim().toLowerCase();
         body.email = cleanEmail;
@@ -91,6 +142,7 @@ function createCrudController(Model) {
       for (const f of SENSITIVE_FIELDS) delete body[f];
 
       const filter = { _id: req.params.id, ...resolveHospitalFilter(Model, req) };
+      if (!sanitizeStaffPermissionsField(Model, body, req, res)) return;
       if (Model.modelName === 'Owner' && body.email !== undefined) {
         const cleanEmail = String(body.email || '').trim().toLowerCase();
         body.email = cleanEmail;

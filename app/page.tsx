@@ -8,6 +8,8 @@ import { BIDashboardGrid } from './components/dashboard-widgets';
 import { useDB, today } from './lib/store';
 import { useAuth } from './lib/auth';
 import { useHospital } from './lib/hospital';
+import { useFeatures } from './lib/features';
+import { canAccessModule, navForContext } from './lib/platform';
 import { useSettings } from './lib/settings';
 import { countsAsRevenue, invoiceTotals } from './lib/helpers';
 
@@ -25,13 +27,16 @@ export default function DashboardPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const { isHuman, hospital } = useHospital();
+  const { features } = useFeatures();
   const { settings } = useSettings();
   const { db } = useDB();
   const t = today();
 
-  const isStaff = user?.role === 'Staff';
   const isPatient = user?.accountType === 'patient' || user?.role === 'Pet Owner';
   const isRoot = Boolean(user?.isRootSuperAdmin);
+  const dashboardBlocked = Boolean(
+    user && !isRoot && !isPatient && !canAccessModule(user.role, 'dashboard', user.pagePermissions),
+  );
 
   useEffect(() => {
     if (!loading && !user) {
@@ -40,10 +45,12 @@ export default function DashboardPage() {
       router.replace('/superadmin');
     } else if (isPatient) {
       router.replace('/portal');
-    } else if (isStaff) {
-      router.replace('/attendance');
+    } else if (dashboardBlocked && user) {
+      const allowedNav = navForContext(user.role, hospital, features, user.pagePermissions);
+      const fallback = allowedNav.find((item) => item.href !== '/')?.href || '/attendance';
+      router.replace(fallback);
     }
-  }, [loading, user, isStaff, isPatient, isRoot, router]);
+  }, [loading, user, dashboardBlocked, isPatient, isRoot, hospital, features, router]);
 
   const stats = useMemo(() => {
     if (!db) return null;
@@ -80,7 +87,7 @@ export default function DashboardPage() {
     );
   }
 
-  if (loading || !db || !stats || isStaff || isRoot || !user) {
+  if (loading || !db || !stats || dashboardBlocked || isRoot || !user) {
     return (
       <Shell title="Dashboard">
         <div className="text-sm text-ink/50">Loading clinic data…</div>

@@ -6,6 +6,7 @@
 
 import type { SavedReport } from './report-types';
 import type { CertificateSummary } from './certificate-templates';
+import type { PagePermissionsMap } from './platform';
 import { getToken, handleUnauthorized } from './auth';
 
 export const API_BASE =
@@ -628,6 +629,7 @@ export type Staff = {
   role: string;
   branch: string;
   branchAccess: string[];
+  pagePermissions?: PagePermissionsMap | null;
   phone: string;
   email: string;
   status: 'Active' | 'On leave' | 'Inactive' | 'Suspended';

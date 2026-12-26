@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Role } from './platform';
+import type { Role, PagePermissionsMap } from './platform';
 import type { HospitalProfile } from './hospital';
 import { clearStoredHospital, setStoredHospital } from './hospital';
 import { SETTINGS_KEY, applySettingsToDocument, defaultSettings } from './settings';
@@ -20,6 +20,7 @@ export type User = {
   phone?: string;
   branch: string;
   branchAccess: string[];
+  pagePermissions?: PagePermissionsMap | null;
   status: string;
   shift: string;
   hospitalId?: string;
@@ -150,6 +151,7 @@ export async function refreshUser(): Promise<User | null> {
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(USER_KEY, JSON.stringify(user));
       applyHospitalContextFromAuth(data.hospital ?? null);
+      window.dispatchEvent(new CustomEvent('petcare-auth-change', { detail: user }));
     }
     return user;
   } catch {
@@ -196,6 +198,15 @@ export async function setStaffPassword(staffId: string, password: string): Promi
 export function useAuth(): { user: User | null; loading: boolean } {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const onAuthChange = (e: Event) => {
+      const detail = (e as CustomEvent<User | null>).detail;
+      setUser(detail ?? getStoredUser());
+    };
+    window.addEventListener('petcare-auth-change', onAuthChange);
+    return () => window.removeEventListener('petcare-auth-change', onAuthChange);
+  }, []);
 
   useEffect(() => {
     const token = getToken();

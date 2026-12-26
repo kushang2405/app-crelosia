@@ -108,10 +108,10 @@ export function PetProfileDrawer({ pet, owner, appointments, invoices, db, onClo
     downloadPatientHistoryPdf({ pet, owner, db: effectiveDb, hospital, settings });
 
   const canWriteRx = Boolean(
-    user && canAccessModule(user.role, 'prescriptions') && isPageAllowed(hospital, 'prescriptions'),
+    user && canAccessModule(user.role, 'prescriptions', user.pagePermissions) && isPageAllowed(hospital, 'prescriptions'),
   );
   const canBill = Boolean(
-    user && canAccessModule(user.role, 'billing') && isPageAllowed(hospital, 'billing'),
+    user && canAccessModule(user.role, 'billing', user.pagePermissions) && isPageAllowed(hospital, 'billing'),
   );
 
   const tabs: { id: TabId; label: string }[] = [
