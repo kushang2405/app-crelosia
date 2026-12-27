@@ -106,6 +106,7 @@ function normalizeFeaturesAndPages(rawFeatures, rawAllowedPages, clinicType) {
     whatsapp: rawAllowedPages?.whatsapp !== undefined ? Boolean(rawAllowedPages.whatsapp) : features.whatsapp,
     certificates: rawAllowedPages?.certificates !== undefined ? Boolean(rawAllowedPages.certificates) : features.certificates,
     reports: rawAllowedPages?.reports !== undefined ? Boolean(rawAllowedPages.reports) : features.reports,
+    radiology: rawAllowedPages?.radiology !== undefined ? Boolean(rawAllowedPages.radiology) : features.xrayImaging,
   };
   return { features, allowedPages };
 }

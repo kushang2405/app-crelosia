@@ -8,6 +8,7 @@ const Prescription = require('../models/Prescription');
 const LabTest = require('../models/LabTest');
 const DiagnosticReport = require('../models/DiagnosticReport');
 const Certificate = require('../models/Certificate');
+const XrayStudy = require('../models/XrayStudy');
 const Staff = require('../models/Staff');
 const Config = require('../models/Config');
 const { sanitizeBookingConfig } = require('../utils/hospitalSlug');
@@ -68,12 +69,13 @@ router.get(
       $or: [{ ownerId }, ...(petIds.length > 0 ? [{ petId: { $in: petIds } }] : [])],
     };
 
-    const [appointments, prescriptions, labTests, reports, certificates, doctors, clock] = await Promise.all([
+    const [appointments, prescriptions, labTests, reports, certificates, xrays, doctors, clock] = await Promise.all([
       Appointment.find(scopeQuery).sort({ date: -1, time: -1 }).lean(),
       Prescription.find(scopeQuery).sort({ date: -1 }).lean(),
       LabTest.find(scopeQuery).sort({ dateOrdered: -1 }).lean(),
       DiagnosticReport.find(scopeQuery, { pdfData: 0 }).sort({ createdAt: -1 }).lean(),
       Certificate.find(scopeQuery, { pdfData: 0 }).sort({ certificateDate: -1 }).lean(),
+      XrayStudy.find(scopeQuery, { pdfData: 0 }).sort({ studyDate: -1, createdAt: -1 }).lean(),
       Staff.find({
         hospitalId,
         status: 'Active',
@@ -96,6 +98,7 @@ router.get(
       labTests: labTests.map(mapId),
       reports: reports.map(mapId),
       certificates: certificates.map(mapId),
+      xrays: xrays.map(mapId),
       doctors: doctors.map(mapId),
     });
   }),
@@ -329,6 +332,24 @@ router.get(
     }).lean();
     if (!doc) {
       return res.status(404).json({ error: 'NOT_FOUND', message: 'Report not found.' });
+    }
+    res.json(mapId(doc));
+  }),
+);
+
+router.get(
+  '/xrays/:id',
+  asyncHandler(async (req, res) => {
+    const { id: ownerId, hospitalId } = req.patient;
+    const pets = await Pet.find({ hospitalId, ownerId }).select('_id').lean();
+    const petIds = pets.map((p) => p._id.toString());
+    const doc = await XrayStudy.findOne({
+      _id: req.params.id,
+      hospitalId,
+      $or: [{ ownerId }, ...(petIds.length > 0 ? [{ petId: { $in: petIds } }] : [])],
+    }).lean();
+    if (!doc) {
+      return res.status(404).json({ error: 'NOT_FOUND', message: 'X-Ray study not found.' });
     }
     res.json(mapId(doc));
   }),

@@ -23,6 +23,7 @@ const DEFAULT_ALLOWED_PAGES = {
   vaccinations: true,
   surgeries: true,
   labTests: true,
+  radiology: true,
   pharmacy: true,
   grooming: true,
   boarding: true,

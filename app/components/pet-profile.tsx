@@ -85,6 +85,7 @@ function fallbackDbForPet(pet: Pet, owner: Owner | undefined, appointments: Appo
     subscribers: [],
     reports: [],
     certificates: [],
+    xrays: [],
   };
 }
 

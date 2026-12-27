@@ -27,6 +27,7 @@ const SiteReview = require('../models/SiteReview');
 const Subscriber = require('../models/Subscriber');
 const DiagnosticReport = require('../models/DiagnosticReport');
 const Certificate = require('../models/Certificate');
+const XrayStudy = require('../models/XrayStudy');
 const { ROOT_SUPER_ADMIN_EMAIL } = require('../services/superAdmin');
 
 const mapId = (d) => ({ ...d, id: d._id.toString() });
@@ -66,6 +67,7 @@ const aggregate = asyncHandler(async (req, res) => {
     subscribers,
     reports,
     certificates,
+    xrays,
   ] = await Promise.all([
     isStaff ? [] : Owner.find(scope).lean(),
     isStaff ? [] : Pet.find(scope).lean(),
@@ -95,6 +97,7 @@ const aggregate = asyncHandler(async (req, res) => {
     isStaff ? [] : Subscriber.find(scope).lean(),
     isStaff ? [] : DiagnosticReport.find(scope, { pdfData: 0 }).sort({ createdAt: -1 }).lean(),
     isStaff ? [] : Certificate.find(scope, { pdfData: 0 }).sort({ createdAt: -1 }).lean(),
+    XrayStudy.find(scope, { pdfData: 0 }).sort({ createdAt: -1 }).lean(),
   ]);
 
   res.json({
@@ -126,6 +129,7 @@ const aggregate = asyncHandler(async (req, res) => {
     subscribers: subscribers.map(mapId),
     reports: reports.map(mapId),
     certificates: certificates.map(mapId),
+    xrays: xrays.map((d) => ({ ...mapId(d), hasPdf: false })),
   });
 });
 

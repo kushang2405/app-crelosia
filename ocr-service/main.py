@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from ocr_engine import read_detections
 from preprocess import decode_image, prepare_image
 from table_parser import group_rows, merge_pages, parse_page
+from xray_analyzer import analyze_xray_image
 
 app = FastAPI(title='Report OCR')
 
@@ -19,6 +20,16 @@ class ReportImage(BaseModel):
 class ExtractRequest(BaseModel):
     reportType: Literal['BIO', 'CBC']
     images: list[ReportImage] = Field(min_length=1, max_length=10)
+
+
+class XrayAnalyzeRequest(BaseModel):
+    imageDataUrl: str = Field(min_length=20)
+    bodyRegion: str = ''
+    projection: str = ''
+    clinicalHistory: str = ''
+    species: str = ''
+    isHuman: bool = False
+    contrastUsed: bool = False
 
 
 @app.get('/health')
@@ -50,3 +61,22 @@ def extract(request: ExtractRequest):
     if needs_review:
         warnings.append(f'{needs_review} row(s) are highlighted because the reading was unclear. Please check them.')
     return {'rows': rows, 'warnings': warnings, 'rawText': '\n\n'.join(raw_sections)}
+
+
+@app.post('/analyze-xray')
+def analyze_xray(request: XrayAnalyzeRequest):
+    try:
+        raw_b64 = request.imageDataUrl.split(',')[-1]
+        source = decode_image(base64.b64decode(raw_b64))
+    except Exception as err:
+        raise HTTPException(status_code=400, detail=f'Could not read X-ray image: {err}') from err
+
+    return analyze_xray_image(
+        source,
+        body_region=request.bodyRegion,
+        projection=request.projection,
+        clinical_history=request.clinicalHistory,
+        species=request.species,
+        is_human=request.isHuman,
+        contrast_used=request.contrastUsed,
+    )

@@ -8,6 +8,7 @@ const Appointment = require('../models/Appointment');
 const Vaccination = require('../models/Vaccination');
 const Grooming = require('../models/Grooming');
 const Prescription = require('../models/Prescription');
+const XrayStudy = require('../models/XrayStudy');
 const Config = require('../models/Config');
 const Hospital = require('../models/Hospital');
 const WhatsappLog = require('../models/WhatsappLog');
@@ -212,6 +213,63 @@ router.post(
           status: 'accepted',
         }).catch(() => {});
         return res.json({ success: true, filename, messageId, to });
+      } catch (err) {
+        if (err.code === 132000 || err.code === 132001) {
+          return res.status(400).json({
+            error: 'TEMPLATE_NOT_APPROVED',
+            message: err.message || `The WhatsApp template '${templateName}' does not exist or is not approved yet in Meta WhatsApp Manager.`,
+          });
+        }
+        throw err;
+      }
+    }
+
+    if (kind === 'xrays') {
+      const xray = await XrayStudy.findOne({ _id: req.body.id, hospitalId }).lean();
+      if (!xray) return res.status(404).json({ error: 'NOT_FOUND', message: 'X-Ray study not found' });
+      const rawPdfData = (typeof req.body?.pdfData === 'string' && req.body.pdfData) || xray.pdfData || '';
+      if (!rawPdfData) {
+        return res.status(400).json({ error: 'NO_PDF', message: 'Missing X-Ray PDF data.' });
+      }
+      const [owner, pet] = await Promise.all([
+        xray.ownerId ? Owner.findOne({ _id: xray.ownerId, hospitalId }).lean() : Promise.resolve(null),
+        xray.petId ? Pet.findOne({ _id: xray.petId, hospitalId }).lean() : Promise.resolve(null),
+      ]);
+      const resolvedOwner =
+        owner || (pet?.ownerId ? await Owner.findOne({ _id: pet.ownerId, hospitalId }).lean() : null);
+      const phone = resolvedOwner?.phone || pet?.phone;
+      const to = normalizePhone(phone, waCfg);
+      if (!to) return res.status(400).json({ error: 'NO_PHONE', message: 'No valid phone number on file.' });
+
+      const petName = pet?.name || (isHuman ? 'Patient' : 'Pet');
+      const ownerName = resolvedOwner?.name || petName || (isHuman ? 'Patient' : 'Pet Parent');
+      const type = xray.bodyRegion ? `X-Ray (${xray.bodyRegion})` : 'Radiology X-Ray Report';
+      const filename = `${safeFileName(petName)}-${safeFileName(xray.studyNumber || 'XRay-Report')}.pdf`;
+      const pdfBuffer = Buffer.from(rawPdfData.split(',').pop(), 'base64');
+      const templateName = waCfg.reportTemplateName || 'pet_report';
+      const bodyParameters = [ownerName, type, petName];
+
+      try {
+        const response = await sendDocumentTemplate(
+          to,
+          { templateName, pdfBuffer, filename, bodyParameters },
+          waCfg,
+        );
+        const messageId = response.messages?.[0]?.id || '';
+        const sentAt = new Date().toISOString();
+        await Promise.all([
+          XrayStudy.updateOne({ _id: xray._id }, { $set: { whatsappSentAt: sentAt, ...(req.body?.pdfData && !xray.pdfData ? { pdfData: req.body.pdfData } : {}) } }),
+          WhatsappLog.create({
+            hospitalId,
+            messageId,
+            recipient: to,
+            ownerName,
+            petName,
+            event: 'sent',
+            status: 'accepted',
+          }).catch(() => {}),
+        ]);
+        return res.json({ success: true, filename, messageId, to, sentAt });
       } catch (err) {
         if (err.code === 132000 || err.code === 132001) {
           return res.status(400).json({

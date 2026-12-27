@@ -13,6 +13,7 @@ const VALID_PAGE_MODULES = new Set([
   'vaccinations',
   'surgeries',
   'labTests',
+  'radiology',
   'pharmacy',
   'grooming',
   'boarding',

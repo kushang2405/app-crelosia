@@ -16,7 +16,7 @@ import type { Role } from '../lib/auth';
 const SECTION_ORDER: { title: string; modules: Module[] }[] = [
   { title: 'Overview', modules: ['dashboard'] },
   { title: 'Clinical Care', modules: ['patients', 'appointments', 'prescriptions', 'vaccinations', 'surgeries'] },
-  { title: 'Diagnostics & Records', modules: ['labTests', 'reports', 'certificates'] },
+  { title: 'Diagnostics & Records', modules: ['labTests', 'radiology', 'reports', 'certificates'] },
   { title: 'Operations & Billing', modules: ['pharmacy', 'grooming', 'boarding', 'billing', 'analytics'] },
   { title: 'Team & Settings', modules: ['staff', 'attendance', 'leaves', 'branches', 'settings'] },
 ];

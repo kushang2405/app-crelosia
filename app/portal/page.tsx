@@ -6,11 +6,13 @@ import { jsPDF } from 'jspdf';
 import {
   LayoutDashboard, CalendarDays, PawPrint, FileText, Award, Plus,
   Clock, ShieldAlert, FileDown, CheckCircle2, AlertCircle, Edit2,
-  Stethoscope, CalendarPlus, Download,
+  Stethoscope, CalendarPlus, Download, ScanLine,
 } from 'lucide-react';
 import {
   Card, Badge, Button, EmptyState, Modal, Field, Input, Select, DateInput, NumberInput, Textarea, StatCard,
 } from '../components/ui';
+import { ImagingGalleryGrid } from '../components/imaging-gallery';
+import { buildXrayReportPdf } from '../lib/xray-pdf';
 import PortalShell, { type PortalNavItem } from '../components/PortalShell';
 import { authFetch, changePassword, logout, useAuth } from '../lib/auth';
 import { type HospitalProfile } from '../lib/hospital';
@@ -23,7 +25,7 @@ import type { ReportDraft, SavedReport } from '../lib/report-types';
 import { createCertificatePdf } from '../lib/certificate-pdf';
 import { DEFAULT_LETTERHEAD, type LetterheadSettings, type SavedCertificate } from '../lib/certificate-templates';
 import type {
-  Appointment, DB, LabTest, Owner, Pet, Prescription,
+  Appointment, DB, LabTest, Owner, Pet, Prescription, XrayStudy,
 } from '../lib/api';
 
 type PortalReport = DB['reports'][number];
@@ -55,6 +57,7 @@ type PortalData = {
   labTests: LabTest[];
   reports: PortalReport[];
   certificates: PortalCertificate[];
+  xrays?: XrayStudy[];
   doctors: PortalDoctor[];
 };
 
@@ -280,6 +283,28 @@ export default function PatientPortalPage() {
       }
     } catch (err) {
       setError((err as Error).message || 'Could not download the report PDF.');
+    } finally {
+      setDownloadingId('');
+    }
+  };
+
+  const handleDownloadXrayReport = async (study: XrayStudy) => {
+    if (!data) return;
+    setDownloadingId(study.id);
+    setError('');
+    try {
+      const full = (await authFetch(`/portal/xrays/${study.id}`)) as XrayStudy;
+      const petRec = data.pets.find((p) => p.id === (full.petId || study.petId));
+      const out = buildXrayReportPdf({
+        study: full,
+        pet: petRec,
+        owner: data.owner,
+        hospital: data.hospital,
+        settings,
+      });
+      triggerBlobDownload(out.blob, out.filename);
+    } catch (err) {
+      setError((err as Error).message || 'Could not download the X-Ray report PDF.');
     } finally {
       setDownloadingId('');
     }
@@ -567,6 +592,7 @@ export default function PatientPortalPage() {
       subscribers: [],
       reports: data.reports,
       certificates: data.certificates,
+      xrays: data.xrays || [],
     };
   }, [data]);
 
@@ -595,6 +621,7 @@ export default function PatientPortalPage() {
   }
 
   const { owner, hospital, pets, appointments, prescriptions, labTests, reports, certificates, today } = data;
+  const xrays = data.xrays || [];
   const isHuman = hospital.clinicType === 'human';
   const petById = (id: string) => pets.find((p) => p.id === id);
 
@@ -610,7 +637,7 @@ export default function PatientPortalPage() {
     { id: 'dashboard', label: 'Dashboard', section: 'Overview', icon: LayoutDashboard },
     { id: 'appointments', label: 'Appointments & Book', section: 'Care & Visits', icon: CalendarDays, badge: upcomingAppts.length },
     { id: 'pets', label: isHuman ? 'Patient Profile' : 'My Pets', section: 'Care & Visits', icon: PawPrint, badge: pets.length },
-    { id: 'reports', label: 'Reports & Rx', section: 'Medical Records', icon: FileText, badge: labTests.length + reports.length + prescriptions.length },
+    { id: 'reports', label: 'Reports & Rx', section: 'Medical Records', icon: FileText, badge: labTests.length + reports.length + xrays.length + prescriptions.length },
     { id: 'certificates', label: 'Certificates', section: 'Medical Records', icon: Award, badge: certificates.length },
   ];
 
@@ -681,7 +708,7 @@ export default function PatientPortalPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatCard icon={PawPrint} label={isHuman ? 'Profiles' : 'My Pets'} value={pets.length} sub="registered" tone="plum" />
             <StatCard icon={CalendarDays} label="Upcoming Visits" value={upcomingAppts.length} sub="scheduled" tone="sky" />
-            <StatCard icon={FileText} label="Reports & Rx" value={labTests.length + reports.length + prescriptions.length} sub="clinical files" tone="coral" />
+            <StatCard icon={FileText} label="Reports & Rx" value={labTests.length + reports.length + xrays.length + prescriptions.length} sub="clinical files" tone="coral" />
             <StatCard icon={Award} label="Certificates" value={certificates.length} sub="issued" tone="amber" />
           </div>
 
@@ -1539,6 +1566,64 @@ export default function PatientPortalPage() {
                   </table>
                 </div>
               </>
+            )}
+          </Card>
+
+          {/* X-Ray & Radiology Scans */}
+          <Card className="overflow-hidden p-0">
+            <div className="px-5 py-3 border-b border-line flex items-center justify-between">
+              <h2 className="text-sm font-bold text-ink flex items-center gap-2">
+                <ScanLine className="w-4 h-4 text-plum" />
+                X-Ray &amp; Radiology Studies ({xrays.length})
+              </h2>
+            </div>
+            {xrays.length === 0 ? (
+              <div className="p-8">
+                <EmptyState icon={ScanLine} title="No X-ray studies on file yet" />
+              </div>
+            ) : (
+              <div className="divide-y divide-line">
+                {xrays.map((xr) => {
+                  const p = petById(xr.petId);
+                  return (
+                    <div key={`portal-xray-${xr.id}`} className="p-4 sm:p-5 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-xs font-bold text-plum bg-lilac px-2 py-0.5 rounded-lg">
+                              {xr.studyNumber}
+                            </span>
+                            <span className="text-sm font-semibold text-ink">
+                              {xr.bodyRegion} ({xr.projection})
+                            </span>
+                            <Badge status={xr.status} />
+                          </div>
+                          <div className="text-xs text-ink/55 mt-0.5">
+                            {p?.name || 'Patient'} · {xr.studyType} · {xr.studyDate ? formatDate(xr.studyDate, settings) : '—'}
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={downloadingId === xr.id}
+                          onClick={() => handleDownloadXrayReport(xr)}
+                        >
+                          <Download className="w-3.5 h-3.5 text-plum" />
+                          {downloadingId === xr.id ? 'Preparing...' : 'Download X-Ray PDF'}
+                        </Button>
+                      </div>
+                      {(xr.images || []).length > 0 && (
+                        <ImagingGalleryGrid items={xr.images} />
+                      )}
+                      {xr.impression && (
+                        <div className="p-3 rounded-xl bg-lilac/30 border border-plum/15 text-xs text-ink/85">
+                          <span className="font-semibold text-plum">Impression:</span> {xr.impression}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </Card>
         </div>

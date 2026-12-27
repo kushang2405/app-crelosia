@@ -63,6 +63,8 @@ import {
   type LabResultParameter,
   type SampleTrackingEntry,
   type LabImage,
+  type XrayImage,
+  type XrayStudy,
   type Supplier,
   type Purchase,
   type PurchaseItem,
@@ -162,6 +164,8 @@ export type {
   SiteReview,
   Subscriber,
   MessageAttachment,
+  XrayImage,
+  XrayStudy,
   DB,
 };
 
@@ -199,6 +203,7 @@ const emptyDB: DB = {
   subscribers: [],
   reports: [],
   certificates: [],
+  xrays: [],
 };
 
 /* ─────────────────────────────────────────────────────────
@@ -309,6 +314,12 @@ export function filterDBByBranch(db: DB | null, branch: string | null): DB | nul
   const prescriptions = db.prescriptions.filter(
     (p) => vetNames.includes(p.vet) || (p as unknown as { branch?: string }).branch === branch,
   );
+  const xrays = (db.xrays || []).filter(
+    (x) =>
+      vetNames.includes(x.orderedBy) ||
+      vetNames.includes(x.radiologist) ||
+      x.branch === branch,
+  );
 
   const invoices = db.invoices.filter(
     (i) =>
@@ -330,6 +341,7 @@ export function filterDBByBranch(db: DB | null, branch: string | null): DB | nul
     labTests,
     vaccinations,
     prescriptions,
+    xrays,
     invoices,
   };
 }

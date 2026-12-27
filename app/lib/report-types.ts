@@ -27,7 +27,6 @@ export const VET_OTHER_TEST_TYPES = [
   'BILE ACIDS (PRE & POST-PRANDIAL)',
   'SERUM FRUCTOSAMINE',
   'CANINE CRP / FELINE SAA',
-  'RADIOLOGY (X-RAY) REPORT',
   'ULTRASOUND (USG / ECHO) REPORT',
 ] as const;
 
@@ -384,20 +383,6 @@ Markedly elevated fasting or post-prandial bile acids (> 25-30 µmol/L in absenc
     referenceRange: '< 10',
     interpretation: `Acute Phase Protein:
 Elevated Canine CRP (> 10 mg/L) or Feline SAA (> 5 mg/L) indicates active systemic inflammation, infection, or tissue injury and drops rapidly once treatment succeeds.`,
-  },
-  'RADIOLOGY (X-RAY) REPORT': {
-    name: 'RADIOLOGY (X-RAY) REPORT',
-    section: 'DIAGNOSTIC IMAGING (X-RAY)',
-    testName: 'Region & Views Acquired',
-    unit: '',
-    referenceRange: 'Normal anatomy',
-    rows: [
-      { testName: 'Anatomical Region & Projections', unit: '', referenceRange: 'Thorax / Abd / Ortho' },
-      { testName: 'Cardiopulmonary / Pleural / Bone Findings', unit: '', referenceRange: 'Unremarkable' },
-      { testName: 'Visceral / Soft Tissue Findings', unit: '', referenceRange: 'Normal silhouette' },
-    ],
-    interpretation: `Radiographic Impression:
-Correlate imaging findings with clinical signs, auscultation, and follow-up views as needed.`,
   },
   'ULTRASOUND (USG / ECHO) REPORT': {
     name: 'ULTRASOUND (USG / ECHO) REPORT',

@@ -24,6 +24,7 @@ import {
   Building2,
   FileText,
   UserRound,
+  ScanLine,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { HospitalProfile } from './hospital';
@@ -274,6 +275,7 @@ export type Module =
   | 'vaccinations'
   | 'surgeries'
   | 'labTests'
+  | 'radiology'
   | 'pharmacy'
   | 'grooming'
   | 'boarding'
@@ -306,6 +308,7 @@ const allModules: Module[] = [
   'vaccinations',
   'surgeries',
   'labTests',
+  'radiology',
   'pharmacy',
   'grooming',
   'boarding',
@@ -328,6 +331,7 @@ const doctorPermMap: PermissionMap = {
   vaccinations: editAccess,
   surgeries: manageAccess,
   labTests: editAccess,
+  radiology: manageAccess,
   pharmacy: viewAccess,
   billing: editAccess,
   attendance: viewAccess,
@@ -348,6 +352,7 @@ export const rolePermissions: Record<Role, PermissionMap> = {
     vaccinations: manageAccess,
     surgeries: manageAccess,
     labTests: manageAccess,
+    radiology: manageAccess,
     pharmacy: manageAccess,
     grooming: manageAccess,
     boarding: manageAccess,
@@ -373,6 +378,7 @@ export const rolePermissions: Record<Role, PermissionMap> = {
     billing: editAccess,
     grooming: editAccess,
     boarding: editAccess,
+    radiology: viewAccess,
     attendance: viewAccess,
     leaves: viewAccess,
     certificates: viewAccess,
@@ -386,6 +392,7 @@ export const rolePermissions: Record<Role, PermissionMap> = {
     vaccinations: editAccess,
     surgeries: editAccess,
     labTests: editAccess,
+    radiology: editAccess,
     boarding: editAccess,
     attendance: viewAccess,
     leaves: viewAccess,
@@ -399,6 +406,7 @@ export const rolePermissions: Record<Role, PermissionMap> = {
     vaccinations: editAccess,
     surgeries: editAccess,
     labTests: editAccess,
+    radiology: editAccess,
     attendance: viewAccess,
     leaves: viewAccess,
     reports: viewAccess,
@@ -407,6 +415,7 @@ export const rolePermissions: Record<Role, PermissionMap> = {
     dashboard: viewAccess,
     patients: viewAccess,
     labTests: fullAccess,
+    radiology: fullAccess,
     reports: fullAccess,
     attendance: viewAccess,
     leaves: viewAccess,
@@ -546,6 +555,7 @@ export const navItems: NavItem[] = [
   { href: '/vaccinations', label: 'Vaccinations', humanLabel: 'Immunizations', icon: Syringe, module: 'vaccinations' },
   { href: '/surgeries', label: 'Surgery', humanLabel: 'Surgery / OT', icon: SurgeryIcon, module: 'surgeries' },
   { href: '/lab', label: 'Laboratory', icon: LabIcon, module: 'labTests' },
+  { href: '/radiology', label: 'X-Ray & Radiology', icon: ScanLine, module: 'radiology' },
   { href: '/pharmacy', label: 'Pharmacy', icon: Pill, module: 'pharmacy' },
   { href: '/grooming', label: 'Grooming', icon: Scissors, module: 'grooming' },
   { href: '/boarding', label: 'Boarding', icon: Hotel, module: 'boarding' },
@@ -568,6 +578,7 @@ export const ALL_PAGE_TOGGLES: { key: Module; label: string; category: string; v
   { key: 'vaccinations', label: 'Vaccinations / Immunizations', category: 'Clinical' },
   { key: 'surgeries', label: 'Surgery & OT', category: 'Clinical' },
   { key: 'labTests', label: 'Laboratory Orders', category: 'Diagnostics' },
+  { key: 'radiology', label: 'X-Ray & Radiology', category: 'Diagnostics' },
   { key: 'reports', label: 'Diagnostic Reports & OCR', category: 'Diagnostics' },
   { key: 'certificates', label: 'Certificates / Medical Certs', category: 'Documents' },
   { key: 'pharmacy', label: 'Pharmacy & Inventory', category: 'Operations' },
@@ -597,6 +608,7 @@ export function navForContext(
     .filter((item) => {
       if (item.module === 'reports' && !features.reports) return false;
       if (item.module === 'certificates' && !features.certificates) return false;
+      if (item.module === 'radiology' && features.xrayImaging === false) return false;
       if (item.module === 'branches' && hospital && hospital.branchEnabled === false) return false;
       if (hospital?.allowedPages && hospital.allowedPages[item.module] === false) return false;
       return true;

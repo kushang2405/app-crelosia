@@ -43,6 +43,7 @@ export type DB = {
   subscribers: Subscriber[];
   reports: SavedReport[];
   certificates: CertificateSummary[];
+  xrays: XrayStudy[];
 };
 
 export type FamilyMember = {
@@ -944,6 +945,8 @@ export type CollectionType<C extends Collection> = C extends 'owners'
   ? SavedReport
   : C extends 'certificates'
   ? CertificateSummary
+  : C extends 'xrays'
+  ? XrayStudy
   : never;
 
 export type StaffAssignment = {
@@ -1105,6 +1108,77 @@ export type LabTest = {
   createdAt: string;
 };
 
+export type DicomMeta = {
+  patientName?: string;
+  studyDate?: string;
+  modality?: string;
+  bodyPart?: string;
+  viewPosition?: string;
+  kvp?: string;
+  exposureMas?: string;
+  studyDescription?: string;
+  rows?: number;
+  columns?: number;
+  windowCenter?: number;
+  windowWidth?: number;
+};
+
+export type XrayImage = {
+  id: string;
+  name: string;
+  url: string;
+  description?: string;
+  date?: string;
+  projection?: string;
+  windowPreset?: string;
+  isDicom?: boolean;
+  dicomMeta?: DicomMeta | null;
+  annotationsCount?: number;
+};
+
+export type XrayStudy = {
+  id: string;
+  studyNumber: string;
+  petId: string;
+  ownerId: string;
+  appointmentId?: string;
+  medRecordId?: string;
+  invoiceId?: string;
+  branch?: string;
+  studyType:
+    | 'Digital X-Ray (DR)'
+    | 'CR X-Ray'
+    | 'Portable X-Ray'
+    | 'Dental X-Ray'
+    | 'Fluoroscopy'
+    | 'Contrast Study';
+  bodyRegion: string;
+  projection: string;
+  kvp: string;
+  mas: string;
+  contrastUsed: boolean;
+  contrastAgent?: string;
+  priority: 'Routine' | 'Urgent' | 'STAT';
+  status: 'Ordered' | 'X-Ray Taken' | 'Radiologist Review' | 'Reported' | 'Cancelled';
+  orderedBy: string;
+  technician: string;
+  radiologist: string;
+  radiologistQualification?: string;
+  studyDate: string;
+  reportedDate: string;
+  clinicalHistory: string;
+  findings: string;
+  impression: string;
+  recommendations: string;
+  aiDraft?: string;
+  images: XrayImage[];
+  pdfData?: string;
+  hasPdf?: boolean;
+  cost: number;
+  whatsappSentAt?: string;
+  createdAt: string;
+};
+
 /* ──────────────────────────────────────────────────────────────
    Marketing + public-website collections
    ────────────────────────────────────────────────────────────── */
@@ -1231,7 +1305,8 @@ export type Collection =
   | 'siteReviews'
   | 'subscribers'
   | 'reports'
-  | 'certificates';
+  | 'certificates'
+  | 'xrays';
 
 const endpointMap: Record<Collection, string> = {
   owners: 'owners',
@@ -1262,6 +1337,7 @@ const endpointMap: Record<Collection, string> = {
   subscribers: 'subscribers',
   reports: 'reports',
   certificates: 'certificates',
+  xrays: 'xrays',
 };
 
 export const todayISO = () => new Date().toISOString().slice(0, 10);

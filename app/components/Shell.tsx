@@ -53,7 +53,8 @@ export default function Shell({
   const isFeatureDisabled =
     pageBlocked ||
     (module === 'reports' && !features.reports) ||
-    (module === 'certificates' && !features.certificates);
+    (module === 'certificates' && !features.certificates) ||
+    (module === 'radiology' && !features.xrayImaging);
 
   const permitted = !module || (canAccessModule(user.role, module, user.pagePermissions) && !isFeatureDisabled);
 

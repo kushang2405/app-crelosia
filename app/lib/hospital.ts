@@ -26,6 +26,7 @@ export const DEFAULT_ALLOWED_PAGES: AllowedPagesMap = {
   vaccinations: true,
   surgeries: true,
   labTests: true,
+  radiology: true,
   pharmacy: true,
   grooming: true,
   boarding: true,
@@ -118,6 +119,7 @@ export function isPageAllowed(hospital: HospitalProfile | null, module: Module):
   if (module === 'branches' && hospital.branchEnabled === false) return false;
   if (module === 'reports' && hospital.features?.reports === false) return false;
   if (module === 'certificates' && hospital.features?.certificates === false) return false;
+  if (module === 'radiology' && hospital.features?.xrayImaging === false) return false;
   const pages = hospital.allowedPages;
   if (!pages) return true;
   return pages[module] !== false;

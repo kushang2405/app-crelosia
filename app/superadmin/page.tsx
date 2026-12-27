@@ -1730,10 +1730,10 @@ export default function SuperAdminPage() {
                         },
                         {
                           key: 'xrayImaging' as const,
-                          label: 'X-Ray & Imaging Upload / Viewer',
-                          desc: 'Scan uploads with zoom & contrast/invert lightbox',
+                          label: 'X-Ray & Radiology Upload / Viewer',
+                          desc: 'Dedicated X-Ray page, DICOM/scan uploads, annotations & viewer',
                           icon: ImageIcon,
-                          hasPage: false,
+                          hasPage: 'radiology' as const,
                         },
                       ].map((item) => {
                         const Icon = item.icon;
@@ -1757,7 +1757,12 @@ export default function SuperAdminPage() {
                                   ...prev,
                                   features: { ...prev.features, [item.key]: val },
                                   ...(item.hasPage
-                                    ? { allowedPages: { ...prev.allowedPages, [item.key]: val } }
+                                    ? {
+                                        allowedPages: {
+                                          ...prev.allowedPages,
+                                          [typeof item.hasPage === 'string' ? item.hasPage : item.key]: val,
+                                        },
+                                      }
                                     : {}),
                                 }))
                               }
