@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ScanLine, Plus, Edit2, Trash2, Search, CheckCircle2, Clock, FileCheck,
+  ScanLine, Plus, Edit2, Trash2, CheckCircle2, Clock, FileCheck,
   Sparkles, Download, MessageCircle, Columns2, AlertCircle, Eye, FileText,
 } from 'lucide-react';
 import Shell from '../components/Shell';
 import {
-  Card, Badge, Button, EmptyState, Modal, Field, Input, Select,
+  Card, Badge, Button, EmptyState, Modal, Field, Input, SearchInput, Select,
   DatePicker, NumberInput, Textarea, Checkbox, StatCard, Tabs,
 } from '../components/ui';
 import { ImagingGalleryGrid, ImagingLightbox, ImagingUploader, type ScanItem } from '../components/imaging-gallery';
@@ -605,15 +605,12 @@ export default function RadiologyPage() {
         />
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:w-64 sm:flex-none">
-            <Search className="w-3.5 h-3.5 text-ink/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search patient, region, #..."
-              className="pl-8 h-9 text-xs"
-            />
-          </div>
+          <SearchInput
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search patient, region, #..."
+            className="flex-1 sm:w-64 sm:flex-none"
+          />
           {studiesWithImages.length >= 2 && (
             <Button variant="outline" size="sm" onClick={openComparePicker} icon={Columns2}>
               Compare X-Rays

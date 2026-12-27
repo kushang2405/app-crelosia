@@ -3,10 +3,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
   Users, Plus, Mail, Phone, Edit2, Trash2, Lock, Ban, CheckCircle2,
-  Clock, ShieldCheck, Search, RotateCcw,
+  Clock, ShieldCheck, RotateCcw,
 } from 'lucide-react';
 import Shell from '../components/Shell';
-import { Card, Badge, Button, EmptyState, Modal, Field, Input, Select, StatCard, Tabs, Switch } from '../components/ui';
+import { Card, Badge, Button, EmptyState, Modal, Field, Input, SearchInput, Select, StatCard, Tabs, Switch } from '../components/ui';
 import { useDB, Staff, newId } from '../lib/store';
 import { useAuth, updateStaffStatus, setStaffPassword, refreshUser } from '../lib/auth';
 import { useSettings } from '../lib/settings';
@@ -380,13 +380,11 @@ export default function StaffPage() {
               </span>
             </div>
 
-            <div className="relative mb-3">
-              <Search className="w-3.5 h-3.5 text-ink/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
+            <div className="mb-3">
+              <SearchInput
                 value={permSearch}
                 onChange={(e) => setPermSearch(e.target.value)}
                 placeholder="Search name, role, email..."
-                className="pl-8 text-xs h-9"
               />
             </div>
 
